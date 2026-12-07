@@ -19,6 +19,10 @@ export const metadata: Metadata = {
   title: { default: "Sopes", template: "%s · Sopes" },
   description: "Finanzas personales e inversiones en pesos y dólares.",
   applicationName: "Sopes",
+  icons: {
+    icon: { url: "/brand/favicon.svg", type: "image/svg+xml" },
+    apple: { url: "/brand/apple-icon-180.png", sizes: "180x180" },
+  },
   appleWebApp: {
     capable: true,
     title: "Sopes",
