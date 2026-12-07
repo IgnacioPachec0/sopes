@@ -1,0 +1,164 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+/* Sopes es siempre oscura: los tokens viven en :root y <html> lleva "dark"
+   para que funcionen las variantes dark: de shadcn/ui. */
+:root {
+  color-scheme: dark;
+
+  /* Tokens de marca */
+  --fondo: #0b0f17;
+  --superficie: #131926;
+  --superficie-elevada: #1a2233;
+  --borde: #1e293b;
+  --borde-fuerte: #334155;
+  --texto: #f8fafc;
+  --texto-secundario: #cbd5e1;
+  --texto-terciario: #94a3b8;
+  --marca: #10b981;
+  --inversiones: #6366f1;
+  --advertencia: #f59e0b;
+  --error: #ef4444;
+
+  /* Variables de shadcn/ui, mapeadas a los tokens */
+  --background: var(--fondo);
+  --foreground: var(--texto);
+  --card: var(--superficie);
+  --card-foreground: var(--texto);
+  --popover: var(--superficie-elevada);
+  --popover-foreground: var(--texto);
+  --primary: var(--marca);
+  --primary-foreground: var(--fondo);
+  --secondary: var(--superficie-elevada);
+  --secondary-foreground: var(--texto-secundario);
+  --muted: var(--superficie-elevada);
+  --muted-foreground: var(--texto-terciario);
+  --accent: var(--superficie-elevada);
+  --accent-foreground: var(--texto);
+  --destructive: var(--error);
+  --border: var(--borde);
+  --input: var(--borde-fuerte);
+  --ring: var(--marca);
+  --chart-1: var(--marca);
+  --chart-2: var(--inversiones);
+  --chart-3: var(--advertencia);
+  --chart-4: var(--error);
+  --chart-5: var(--texto-terciario);
+
+  /* Fuentes (las variables las define next/font en el layout) */
+  --familia-texto:
+    var(--font-source-sans), ui-sans-serif, system-ui, sans-serif;
+  --familia-titulos: var(--font-nunito), ui-sans-serif, system-ui, sans-serif;
+
+  /* Radios: rounded-lg = 12px (botones), rounded-card = 20px (tarjetas) */
+  --radius: 12px;
+}
+
+@theme inline {
+  --color-fondo: var(--fondo);
+  --color-superficie: var(--superficie);
+  --color-superficie-elevada: var(--superficie-elevada);
+  --color-borde: var(--borde);
+  --color-borde-fuerte: var(--borde-fuerte);
+  --color-texto: var(--texto);
+  --color-texto-secundario: var(--texto-secundario);
+  --color-texto-terciario: var(--texto-terciario);
+  --color-marca: var(--marca);
+  --color-inversiones: var(--inversiones);
+  --color-advertencia: var(--advertencia);
+  --color-error: var(--error);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  --font-sans: var(--familia-texto);
+  --font-heading: var(--familia-titulos);
+
+  --radius-sm: calc(var(--radius) * 0.5);
+  --radius-md: calc(var(--radius) * 0.75);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.25);
+  --radius-card: 20px;
+}
+
+/* Escala tipográfica. Son utilidades propias (tipo-*) y no text-* para que cn()
+   no las confunda con colores de texto al fusionar clases. */
+@utility tipo-display {
+  font-family: var(--familia-titulos);
+  font-size: 2.625rem;
+  line-height: 3rem;
+  font-weight: 800;
+}
+
+@utility tipo-h1 {
+  font-family: var(--familia-titulos);
+  font-size: 2rem;
+  line-height: 2.5rem;
+  font-weight: 800;
+}
+
+@utility tipo-h2 {
+  font-family: var(--familia-titulos);
+  font-size: 1.5rem;
+  line-height: 2rem;
+  font-weight: 700;
+}
+
+@utility tipo-saldo {
+  font-family: var(--familia-texto);
+  font-size: 2.5rem;
+  line-height: 3rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+@utility tipo-body {
+  font-size: 1rem;
+  line-height: 1.5rem;
+}
+
+@utility tipo-body-sm {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+@utility tipo-caption {
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+  }
+  body {
+    @apply bg-background tipo-body text-foreground;
+  }
+}
