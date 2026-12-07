@@ -1,0 +1,12 @@
+{
+  "id": "/",
+  "name": "Sopes",
+  "short_name": "Sopes",
+  "description": "Finanzas personales e inversiones en pesos y dólares.",
+  "lang": "es-AR",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0B0F17",
+  "theme_color": "#0B0F17"
+}
