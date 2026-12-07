@@ -1,5 +1,5 @@
 import type Decimal from "decimal.js";
-import type { Dinero, Moneda } from "@/lib/money";
+import type { Dinero, Moneda } from "@/domain/dinero";
 
 export interface Saldo {
   dinero: Dinero;
@@ -44,15 +44,34 @@ export interface RangoFechas {
   hasta: string;
 }
 
+export interface ValidadorCredenciales {
+  /** `false` si el broker rechaza las credenciales; lanza si no hay conexión. */
+  validarCredenciales(): Promise<boolean>;
+}
+
+export interface LectorSaldos {
+  obtenerSaldos(): Promise<Saldo[]>;
+}
+
+export interface LectorPosiciones {
+  obtenerPosiciones(): Promise<Posicion[]>;
+}
+
+export interface LectorMovimientos {
+  /** Solo movimientos dentro del rango, con `idExterno` único y estable. */
+  obtenerMovimientos(rango: RangoFechas): Promise<MovimientoBroker[]>;
+}
+
 /**
- * Contrato de solo lectura que cumple cada broker. Los adaptadores manejan
- * credenciales: se usan únicamente del lado del servidor.
+ * Broker completo, de solo lectura. Un caso de uso debe pedir la interfaz más
+ * chica que le alcance. Todo adaptador tiene que pasar `contratoBroker`.
  */
-export interface BrokerAdapter {
+export interface BrokerAdapter
+  extends
+    ValidadorCredenciales,
+    LectorSaldos,
+    LectorPosiciones,
+    LectorMovimientos {
   readonly id: string;
   readonly nombre: string;
-  validarCredenciales(): Promise<boolean>;
-  obtenerSaldos(): Promise<Saldo[]>;
-  obtenerPosiciones(): Promise<Posicion[]>;
-  obtenerMovimientos(rango: RangoFechas): Promise<MovimientoBroker[]>;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dinero, formatearDinero, sumar } from "@/lib/money";
+import { dinero, formatearDinero, sumar } from "@/domain/dinero";
 
 describe("formatearDinero", () => {
   it.each([

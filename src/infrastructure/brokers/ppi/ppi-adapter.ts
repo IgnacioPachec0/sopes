@@ -3,14 +3,13 @@ import type {
   MovimientoBroker,
   Posicion,
   Saldo,
-} from "@/brokers/types";
+} from "@/domain/puertos/broker";
 
 /**
  * Adaptador de PPI (Portfolio Personal Inversiones).
  *
- * TODO: implementar contra la API de PPI. La configuración sale de
- * PPI_API_BASE_URL, PPI_PUBLIC_KEY y PPI_PRIVATE_KEY, siempre del lado del
- * servidor y nunca escrita en el código.
+ * TODO: implementar contra la API de PPI, recibiendo la configuración por
+ * constructor. Mientras no pase `contratoBroker`, no se registra en container.ts.
  */
 export class PpiAdapter implements BrokerAdapter {
   readonly id = "ppi";
