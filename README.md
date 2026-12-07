@@ -45,6 +45,10 @@ Para usar una base local en vez de un proyecto en la nube, con Docker abierto, `
 
 SOLID y 12-factor son obligatorios. Ver [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md).
 
+## Cómo trabajamos
+
+Flujo de ramas (`feature → dev → main`) y reglas del repo: ver [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Secretos
 
 Ningún secreto va en el código ni en git: solo en `.env.local` (local) o en las variables de entorno del hosting. El CI corre gitleaks sobre todo el historial.
