@@ -17,9 +17,9 @@ export function BotonAgregar() {
       <SheetTrigger asChild>
         <Button
           aria-label="Agregar movimiento"
-          className="-mt-5 size-14 rounded-full ring-4 ring-fondo [&_svg]:size-7"
+          className="-mt-5 size-14 rounded-full ring-4 ring-fondo"
         >
-          <Plus aria-hidden strokeWidth={2.5} />
+          <Plus aria-hidden className="size-7" strokeWidth={2.5} />
         </Button>
       </SheetTrigger>
       <SheetContent

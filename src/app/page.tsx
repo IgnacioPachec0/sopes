@@ -1,8 +1,5 @@
-import type { Metadata } from "next";
 import { EstadoVacio } from "@/components/estado-vacio";
 import { Pantalla } from "@/components/pantalla";
-
-export const metadata: Metadata = { title: "Inicio" };
 
 export default function InicioPage() {
   return (
