@@ -12,7 +12,9 @@
     "test:watch": "vitest",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "env:check": "node --env-file-if-exists=.env.local scripts/verificar-entorno.ts"
+    "env:check": "node --env-file-if-exists=.env.local scripts/verificar-entorno.ts",
+    "predev": "npm run -s env:check",
+    "prestart": "npm run -s env:check"
   },
   "dependencies": {
     "class-variance-authority": "^0.7.1",
