@@ -50,4 +50,7 @@ for name,bg in (('logo-color','#0B0F17'),('logo-light','#F8FAFC'),('logo-mono-wh
     vw=int(re.search(r'viewBox="0 0 (\d+) 124"',svg).group(1))
     inner=svg[svg.index('>')+1:-len('</svg>')]
     open(f'{OUT}muestra-{name}.svg','w').write(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 220" fill="none" role="img" aria-label="Sopes"><rect x="1" y="1" width="478" height="218" rx="20" fill="{bg}" stroke="#94A3B8" stroke-opacity="0.35"/><g transform="translate({(480-vw)/2:.1f} 48)">{inner}</g></svg>')
+# paleta para el README
+for c in ('10B981','6366F1','F59E0B','0B0F17'):
+    open(f'{OUT}paleta-{c}.svg','w').write(f'<svg xmlns="http://www.w3.org/2000/svg" width="96" height="48" viewBox="0 0 96 48" role="img" aria-label="#{c}"><rect x="1" y="1" width="94" height="46" rx="10" fill="#{c}" stroke="#94A3B8" stroke-opacity="0.35"/></svg>')
 print('ok')

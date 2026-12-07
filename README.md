@@ -48,16 +48,16 @@ Cobrás en pesos, ahorrás en dólares e invertís en un broker. Sopes lo pone t
 
 **Paleta**
 
-|                                      Esmeralda                                       |                                        Índigo                                        |                                        Ámbar                                         |                                        Fondo                                         |
-| :----------------------------------------------------------------------------------: | :----------------------------------------------------------------------------------: | :----------------------------------------------------------------------------------: | :----------------------------------------------------------------------------------: |
-| ![#10B981](https://img.shields.io/badge/%20-10B981?style=for-the-badge&color=10B981) | ![#6366F1](https://img.shields.io/badge/%20-6366F1?style=for-the-badge&color=6366F1) | ![#F59E0B](https://img.shields.io/badge/%20-F59E0B?style=for-the-badge&color=F59E0B) | ![#0B0F17](https://img.shields.io/badge/%20-0B0F17?style=for-the-badge&color=0B0F17) |
-|                                      `#10B981`                                       |                                      `#6366F1`                                       |                                      `#F59E0B`                                       |                                      `#0B0F17`                                       |
+|                 Esmeralda                  |                   Índigo                   |                   Ámbar                    |                   Fondo                    |
+| :----------------------------------------: | :----------------------------------------: | :----------------------------------------: | :----------------------------------------: |
+| ![#10B981](public/brand/paleta-10B981.svg) | ![#6366F1](public/brand/paleta-6366F1.svg) | ![#F59E0B](public/brand/paleta-F59E0B.svg) | ![#0B0F17](public/brand/paleta-0B0F17.svg) |
+|                 `#10B981`                  |                 `#6366F1`                  |                 `#F59E0B`                  |                 `#0B0F17`                  |
 
 **Tipografía:** Nunito para los títulos, Source Sans 3 para el texto.
 
 ## Stack
 
-|              |                                                       |
+| Parte        | Con qué                                               |
 | ------------ | ----------------------------------------------------- |
 | **App**      | Next.js 16, React 19 y TypeScript                     |
 | **Interfaz** | Tailwind CSS 4 y shadcn/ui                            |
