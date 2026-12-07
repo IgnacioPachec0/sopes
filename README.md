@@ -120,9 +120,10 @@ Ningún secreto va en el código ni en git. El CI corre gitleaks sobre todo el h
 
 ## Roadmap
 
-- [x] **Fase 0:** marca
+- [x] **Fase 0:** marca y diseño
 - [x] **Fase 1:** base técnica
-- [ ] Gastos en pesos y dólares
-- [ ] Sincronización con PPI
-- [ ] Patrimonio en USD MEP
-- [ ] Presupuestos
+- [ ] **Fase 2:** base de datos, login y cotizaciones MEP
+- [ ] **Fase 3, el MVP:** gastos, cuentas, presupuestos y patrimonio en USD MEP
+- [ ] **Fase 4:** sincronización con PPI
+- [ ] **Fase 5, la versión 1.0:** pulido y exportación a CSV
+- [ ] **Fase 6:** extras a futuro, como ver los valores en términos reales
