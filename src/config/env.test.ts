@@ -1,0 +1,33 @@
+import { describe, expect, it } from "vitest";
+import { leerEntorno } from "@/config/env";
+
+const base = {
+  NEXT_PUBLIC_SUPABASE_URL: "http://localhost:54321",
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: "valor-de-prueba",
+  SUPABASE_SERVICE_ROLE_KEY: "valor-de-prueba",
+};
+
+describe("leerEntorno", () => {
+  it("acepta Supabase sin PPI", () => {
+    expect(leerEntorno({ ...base, PPI_PUBLIC_KEY: "" }).ppi).toBeUndefined();
+  });
+
+  it("nombra lo que falta, incluidas las vacías", () => {
+    expect(() =>
+      leerEntorno({ ...base, SUPABASE_SERVICE_ROLE_KEY: "" }),
+    ).toThrow("SUPABASE_SERVICE_ROLE_KEY");
+  });
+
+  it("rechaza PPI a medio configurar", () => {
+    expect(() => leerEntorno({ ...base, PPI_PUBLIC_KEY: "x" })).toThrow(
+      /PPI_API_BASE_URL, PPI_PRIVATE_KEY/,
+    );
+  });
+
+  it("no muestra valores en el error", () => {
+    const leer = () =>
+      leerEntorno({ ...base, NEXT_PUBLIC_SUPABASE_URL: "valor-secreto" });
+    expect(leer).toThrow("NEXT_PUBLIC_SUPABASE_URL");
+    expect(leer).not.toThrow("valor-secreto");
+  });
+});
