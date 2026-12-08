@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from "next";
 import { Nunito, Source_Sans_3 } from "next/font/google";
-import { BarraInferior } from "@/components/barra-inferior";
 import "./globals.css";
 
 const nunito = Nunito({
@@ -42,12 +41,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="es-AR"
       className={`dark ${nunito.variable} ${sourceSans.variable} antialiased`}
     >
-      <body className="min-h-dvh">
-        <main className="mx-auto w-full max-w-md px-5 pt-[calc(env(safe-area-inset-top)+1.5rem)] pb-[calc(env(safe-area-inset-bottom)+7rem)]">
-          {children}
-        </main>
-        <BarraInferior />
-      </body>
+      <body className="min-h-dvh">{children}</body>
     </html>
   );
 }
