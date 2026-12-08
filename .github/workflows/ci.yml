@@ -45,6 +45,35 @@ jobs:
       - name: Construir la app con Next.js
         run: npm run build
 
+  base-de-datos:
+    name: "Base de datos: migraciones, permisos y repositorios"
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Instalar la versión de Node fijada en .nvmrc
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Instalar dependencias exactas del lockfile
+        run: npm ci
+
+      # La salida incluye las claves locales: no son secretas, pero no hace falta mostrarlas.
+      - name: Levantar Supabase local y aplicar las migraciones
+        run: npm run -s db:start -- -x studio,imgproxy,logflare,vector,realtime,storage-api,postgres-meta,supavisor > /dev/null
+
+      - name: Probar los permisos de la base con pgTAP
+        run: npm run test:db
+
+      - name: Probar los repositorios y el login contra Supabase local
+        run: npm run test:integracion
+
   secretos:
     name: "Seguridad: escaneo de secretos con gitleaks"
     runs-on: ubuntu-latest

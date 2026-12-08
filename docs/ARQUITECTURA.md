@@ -4,42 +4,69 @@ Todo el código de Sopes sigue SOLID y 12-factor app. Este documento dice cómo 
 
 ## Capas
 
-| Carpeta                     | Responsabilidad                                          | Puede importar                           |
-| --------------------------- | -------------------------------------------------------- | ---------------------------------------- |
-| `src/domain`                | Entidades, reglas puras e interfaces (`puertos/`)        | `decimal.js`                             |
-| `src/application`           | Casos de uso                                             | `domain`, `decimal.js`                   |
-| `src/infrastructure`        | Brokers, logger y, más adelante, Supabase y cotizaciones | `domain`, `application`, `config`        |
-| `src/config`                | Lectura y validación del entorno                         | `zod`                                    |
-| `src/app`, `src/components` | Presentación                                             | `infrastructure` solo por `container.ts` |
+| Carpeta                     | Responsabilidad                                   | Puede importar                           |
+| --------------------------- | ------------------------------------------------- | ---------------------------------------- |
+| `src/domain`                | Entidades, reglas puras e interfaces (`puertos/`) | `decimal.js`                             |
+| `src/application`           | Casos de uso                                      | `domain`, `decimal.js`                   |
+| `src/infrastructure`        | Supabase, brokers y logger                        | `domain`, `application`, `config`        |
+| `src/config`                | Lectura y validación del entorno                  | `zod`                                    |
+| `src/app`, `src/components` | Presentación                                      | `infrastructure` solo por `container.ts` |
 
 `tests/arquitectura.test.ts` hace fallar el CI si `domain`, `application` o la presentación rompen estas reglas.
 
 ## SOLID
 
-| Principio                 | Cómo se cumple                                                                                                    |
-| ------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Responsabilidad única     | Una capa por tipo de cambio y un archivo por caso de uso.                                                         |
-| Abierto/cerrado           | Un broker nuevo es un archivo nuevo más una línea en `container.ts`. Ni el registro ni los demás brokers cambian. |
-| Sustitución de Liskov     | Todo broker pasa `tests/contrato-broker.ts`. `PpiAdapter` todavía no está implementado, por eso no se registra.   |
-| Segregación de interfaces | `BrokerAdapter` se compone de cuatro interfaces chicas; los repositorios y las cotizaciones tienen la suya.       |
-| Inversión de dependencias | Los casos de uso reciben interfaces del dominio. Las implementaciones se eligen solo en `container.ts`.           |
+| Principio                 | Cómo se cumple                                                                                                                                                                     |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Responsabilidad única     | Una capa por tipo de cambio y un archivo por caso de uso.                                                                                                                          |
+| Abierto/cerrado           | Un broker nuevo es un archivo nuevo más una línea en `container.ts`. Ni el registro ni los demás brokers cambian.                                                                  |
+| Sustitución de Liskov     | Todo broker pasa `tests/contrato-broker.ts` y todo proveedor de cotizaciones, `tests/contrato-cotizaciones.ts`. `PpiAdapter` todavía no está implementado, por eso no se registra. |
+| Segregación de interfaces | `BrokerAdapter` se compone de cuatro interfaces chicas; los repositorios separan lectura de escritura.                                                                             |
+| Inversión de dependencias | Los casos de uso reciben interfaces del dominio. Las implementaciones se eligen solo en `container.ts`.                                                                            |
+
+## Datos y permisos
+
+- Los montos son `numeric` en la base y `Decimal` en el código. Se leen como texto, porque como número JSON perderían precisión.
+- Hay dos barreras: los grants dicen qué tablas puede usar cada rol, y RLS, qué filas. `supabase/tests/rls.test.sql` prueba que nadie vea ni toque lo de otro.
+- La app lee y escribe con la sesión del usuario. El service role solo da de alta usuarios y guarda cotizaciones.
+
+## Login
+
+1. El usuario pide un código. Si su email no está en `EMAILS_PERMITIDOS`, no pasa nada.
+2. Si está, la app crea el usuario cuando hace falta y Supabase manda el código por mail. Es un código y no un link porque en iPhone el link abriría Safari en vez de la app instalada.
+3. `src/proxy.ts` renueva la sesión y manda al login a quien no la tenga o no esté en la lista.
+
+El registro público de Supabase **tiene que estar cerrado**: la clave pública viaja al navegador, y sin eso cualquiera podría crearse un usuario salteando la lista. Sacar a alguien de la lista le corta la app, pero para cortarle también la API hay que borrar su usuario en Supabase.
+
+## Cotizaciones
+
+`pg_cron` llama cada 10 minutos a la Edge Function `sync-cotizaciones`, que trae MEP, oficial y blue de una API con el formato de dolarapi.com. Para valuar se usa el MEP a la venta.
+
+| Dónde                    | Nombre                  | Qué es                                |
+| ------------------------ | ----------------------- | ------------------------------------- |
+| Secrets de Edge Function | `COTIZACIONES_API_URL`  | URL de la API de cotizaciones         |
+| Secrets de Edge Function | `CRON_SECRET`           | Clave al azar que autoriza la llamada |
+| Vault                    | `cron_secret`           | La misma clave                        |
+| Vault                    | `sync_cotizaciones_url` | URL de la Edge Function               |
+
+Si faltan los de Vault, el cron no hace nada.
 
 ## 12-factor
 
-| Factor                 | Estado    | Cómo se cumple                                                                                                   |
-| ---------------------- | --------- | ---------------------------------------------------------------------------------------------------------------- |
-| 1. Codebase            | Listo     | Un repo, una app.                                                                                                |
-| 2. Dependencias        | Listo     | `package-lock.json` y `npm ci`. Node en `.nvmrc` (24, el que usa el CI) y `engines` (24 o superior).             |
-| 3. Config              | Listo     | Solo variables de entorno, validadas al arrancar por `src/config/env.ts`. Sin valores por defecto.               |
-| 4. Servicios de apoyo  | Parcial   | Supabase y PPI se configuran por URL. Falta elegir la API de cotizaciones.                                       |
-| 5. Build, release, run | Parcial   | El CI construye sin secretos. Falta conectar Vercel para el release.                                             |
-| 6. Procesos            | Listo     | Nada se guarda en memoria entre requests; el estado va a Postgres.                                               |
-| 7. Port binding        | Listo     | `npm start` escucha en `PORT`.                                                                                   |
-| 8. Concurrencia        | Pendiente | Las Edge Functions existen vacías. Falta implementarlas y programarlas con `pg_cron`.                            |
-| 9. Disposability       | Parcial   | El contrato de los repositorios exige guardado idempotente. Falta la implementación.                             |
-| 10. Paridad dev/prod   | Parcial   | `supabase/` permite levantar la base local. Faltan las primeras migraciones.                                     |
-| 11. Logs               | Parcial   | `src/infrastructure/logger.ts` emite JSON por línea a stdout. Falta usarlo: todavía no hay procesos que logueen. |
-| 12. Procesos admin     | Listo     | Scripts versionados en `scripts/` y cambios de base solo por migraciones.                                        |
+| Factor                 | Estado  | Cómo se cumple                                                                                                   |
+| ---------------------- | ------- | ---------------------------------------------------------------------------------------------------------------- |
+| 1. Codebase            | Listo   | Un repo, una app.                                                                                                |
+| 2. Dependencias        | Listo   | `package-lock.json` y `npm ci`. Node en `.nvmrc` (24, el que usa el CI) y `engines` (24 o superior).             |
+| 3. Config              | Listo   | Solo variables de entorno, validadas al arrancar por `src/config/env.ts`. Sin valores por defecto.               |
+| 4. Servicios de apoyo  | Listo   | Supabase, PPI y la API de cotizaciones se configuran por variables de entorno.                                   |
+| 5. Build, release, run | Parcial | El CI construye sin secretos. Falta conectar Vercel para el release.                                             |
+| 6. Procesos            | Listo   | Nada se guarda en memoria entre requests; el estado va a Postgres.                                               |
+| 7. Port binding        | Listo   | `npm start` escucha en `PORT`.                                                                                   |
+| 8. Concurrencia        | Parcial | `sync-cotizaciones` corre aparte de la web, cada 10 minutos, con `pg_cron`. Faltan las otras dos Edge Functions. |
+| 9. Disposability       | Listo   | Guardar un movimiento y sincronizar cotizaciones son idempotentes: se pueden cortar y reintentar.                |
+| 10. Paridad dev/prod   | Listo   | Mismas migraciones en la base local, el CI y producción.                                                         |
+| 11. Logs               | Listo   | La app y `sync-cotizaciones` emiten JSON por línea a stdout.                                                     |
+| 12. Procesos admin     | Listo   | Scripts versionados en `scripts/` y cambios de base solo por migraciones.                                        |
 
 ### Límite conocido
 
