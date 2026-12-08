@@ -284,7 +284,7 @@
 
       "template": {
         "magic_link": {
-          "subject": "Tu código para entrar a Sopes",
+          "subject": "{{ .Token }} es tu código para entrar a Sopes",
           "content_path": "./supabase/templates/codigo.html"
         }
       }
