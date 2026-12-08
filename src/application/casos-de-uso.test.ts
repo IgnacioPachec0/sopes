@@ -1,60 +1,151 @@
 import Decimal from "decimal.js";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { calcularPatrimonio } from "@/application/calcular-patrimonio";
+import { crearCuenta } from "@/application/crear-cuenta";
+import { pedirCodigo, verificarCodigo } from "@/application/ingreso";
 import { registrarMovimiento } from "@/application/registrar-movimiento";
 import { sincronizarMovimientos } from "@/application/sincronizar-movimientos";
 import { dinero } from "@/domain/dinero";
-import type { Movimiento } from "@/domain/movimiento";
+import type { DatosMovimiento } from "@/domain/movimiento";
+import { CotizacionNoDisponible } from "@/domain/puertos/cotizaciones";
 import { BrokerEnMemoria } from "../../tests/broker-en-memoria";
+import {
+  CotizacionesEnMemoria,
+  CuentasEnMemoria,
+  MovimientosEnMemoria,
+} from "../../tests/repositorios-en-memoria";
+
+const ANA = "ana@example.test";
+
+describe("crearCuenta", () => {
+  it("guarda la cuenta con su saldo inicial", async () => {
+    const cuentas = new CuentasEnMemoria();
+    const crear = crearCuenta({ cuentas, generarId: () => "c1" });
+    await crear({
+      nombre: " Caja ",
+      tipo: "efectivo",
+      saldo: dinero(10, "USD"),
+    });
+    expect(await cuentas.listar()).toEqual([
+      { id: "c1", nombre: "Caja", tipo: "efectivo", saldo: dinero(10, "USD") },
+    ]);
+  });
+
+  it.each([
+    { nombre: "  ", saldo: dinero(0, "ARS") },
+    { nombre: "x", saldo: dinero(NaN, "ARS") },
+    { nombre: "x", saldo: dinero("0.001", "ARS") },
+  ])("rechaza datos inválidos (%#)", async (datos) => {
+    const cuentas = new CuentasEnMemoria();
+    const crear = crearCuenta({ cuentas, generarId: () => "c1" });
+    await expect(crear({ tipo: "banco", ...datos })).rejects.toThrow(
+      RangeError,
+    );
+    expect(await cuentas.listar()).toEqual([]);
+  });
+});
 
 describe("registrarMovimiento", () => {
-  const datos: Omit<Movimiento, "id"> = {
+  const gasto: DatosMovimiento = {
     cuentaId: "c1",
     tipo: "gasto",
     dinero: dinero("1500", "ARS"),
     fecha: "2026-12-07",
-    descripcion: " Café ",
+    nota: " Café ",
   };
-  const armar = () => {
-    const guardados: Movimiento[] = [];
+  const transferencia: DatosMovimiento = {
+    cuentaId: "c1",
+    tipo: "transferencia",
+    dinero: dinero("1500", "ARS"),
+    cuentaDestinoId: "c2",
+    dineroDestino: dinero("1", "USD"),
+    fecha: "2026-12-07",
+    nota: "",
+  };
+  const armar = (mep?: string) => {
+    const movimientos = new MovimientosEnMemoria();
     const registrar = registrarMovimiento({
-      movimientos: { guardar: async (m) => void guardados.push(m) },
+      movimientos,
+      cotizaciones: new CotizacionesEnMemoria(mep),
       generarId: () => "m1",
     });
-    return { guardados, registrar };
+    return { movimientos, registrar };
   };
+  const RANGO = { desde: "2026-01-01", hasta: "2026-12-31" };
 
-  it("guarda el movimiento", async () => {
-    const { guardados, registrar } = armar();
-    await registrar(datos);
-    expect(guardados).toEqual([{ ...datos, id: "m1", descripcion: "Café" }]);
+  it("guarda el movimiento con el MEP del momento", async () => {
+    const { movimientos, registrar } = armar("1600");
+    await registrar(gasto);
+    expect(await movimientos.listar(RANGO)).toEqual([
+      { ...gasto, id: "m1", nota: "Café", cotizacionMep: new Decimal(1600) },
+    ]);
+  });
+
+  it("guarda igual si todavía no hay cotización", async () => {
+    const { movimientos, registrar } = armar();
+    await registrar(gasto);
+    const [guardado] = await movimientos.listar(RANGO);
+    expect(guardado?.cotizacionMep).toBeUndefined();
+  });
+
+  it("no esconde otros errores de la cotización", async () => {
+    const movimientos = new MovimientosEnMemoria();
+    const registrar = registrarMovimiento({
+      movimientos,
+      cotizaciones: {
+        obtenerMep: async () => {
+          throw new Error("sin conexión");
+        },
+      },
+      generarId: () => "m1",
+    });
+    await expect(registrar(gasto)).rejects.toThrow("sin conexión");
+  });
+
+  it("guarda una transferencia entre monedas", async () => {
+    const { movimientos, registrar } = armar("1600");
+    await registrar(transferencia);
+    expect(await movimientos.listar(RANGO)).toHaveLength(1);
   });
 
   it.each([
-    { dinero: dinero(0, "ARS") },
-    { dinero: dinero(-1, "ARS") },
-    { dinero: dinero(NaN, "ARS") },
-    { fecha: "2026-02-30" },
-    { fecha: "07/12/2026" },
-  ])("rechaza datos inválidos sin guardar nada (%#)", async (cambio) => {
-    const { guardados, registrar } = armar();
-    await expect(registrar({ ...datos, ...cambio })).rejects.toThrow(
-      RangeError,
-    );
-    expect(guardados).toEqual([]);
-  });
+    { ...gasto, dinero: dinero(0, "ARS") },
+    { ...gasto, dinero: dinero(-1, "ARS") },
+    { ...gasto, dinero: dinero(NaN, "ARS") },
+    { ...gasto, dinero: dinero("0.001", "ARS") },
+    { ...gasto, fecha: "2026-02-30" },
+    { ...gasto, fecha: "07/12/2026" },
+    { ...transferencia, cuentaDestinoId: "c1" },
+    { ...transferencia, dineroDestino: dinero(0, "USD") },
+    { ...transferencia, dineroDestino: dinero(1, "ARS") },
+  ] as DatosMovimiento[])(
+    "rechaza datos inválidos sin guardar nada (%#)",
+    async (datos) => {
+      const { movimientos, registrar } = armar("1600");
+      await expect(registrar(datos)).rejects.toThrow(RangeError);
+      expect(await movimientos.listar(RANGO)).toEqual([]);
+    },
+  );
 });
 
 describe("calcularPatrimonio", () => {
-  const conMep = (mep: string) =>
+  const conMep = (mep?: string) =>
     calcularPatrimonio({
-      cuentas: {
-        listar: async () => [
-          { id: "1", nombre: "Pesos", saldo: dinero("150000", "ARS") },
-          { id: "2", nombre: "Dólares", saldo: dinero("200", "USD") },
-        ],
-      },
-      cotizaciones: { obtenerMep: async () => new Decimal(mep) },
+      cuentas: new CuentasEnMemoria([
+        {
+          id: "1",
+          nombre: "Pesos",
+          tipo: "banco",
+          saldo: dinero(150000, "ARS"),
+        },
+        {
+          id: "2",
+          nombre: "Dólares",
+          tipo: "banco",
+          saldo: dinero(200, "USD"),
+        },
+      ]),
+      cotizaciones: new CotizacionesEnMemoria(mep),
     });
 
   it("convierte los pesos al MEP y suma los dólares", async () => {
@@ -65,6 +156,52 @@ describe("calcularPatrimonio", () => {
 
   it("rechaza una cotización en cero", async () => {
     await expect(conMep("0")()).rejects.toThrow(RangeError);
+  });
+
+  it("avisa si no hay cotización", async () => {
+    await expect(conMep()()).rejects.toThrow(CotizacionNoDisponible);
+  });
+});
+
+describe("ingreso", () => {
+  const armar = () => {
+    const autenticacion = {
+      enviarCodigo: vi.fn(async () => {}),
+      verificarCodigo: vi.fn(async () => true),
+      cerrarSesion: vi.fn(async () => {}),
+    };
+    const deps = { autenticacion, emailsPermitidos: [ANA] };
+    return {
+      autenticacion,
+      pedir: pedirCodigo(deps),
+      verificar: verificarCodigo(deps),
+    };
+  };
+
+  it("manda el código a quien está invitado", async () => {
+    const { autenticacion, pedir } = armar();
+    await pedir(" Ana@Example.test ");
+    expect(autenticacion.enviarCodigo).toHaveBeenCalledWith(ANA);
+  });
+
+  it("no hace nada con quien no está invitado", async () => {
+    const { autenticacion, pedir, verificar } = armar();
+    await pedir("otro@example.test");
+    expect(await verificar("otro@example.test", "123456")).toBe(false);
+    expect(autenticacion.enviarCodigo).not.toHaveBeenCalled();
+    expect(autenticacion.verificarCodigo).not.toHaveBeenCalled();
+  });
+
+  it("acepta el código con espacios", async () => {
+    const { autenticacion, verificar } = armar();
+    expect(await verificar(ANA, " 123 456 ")).toBe(true);
+    expect(autenticacion.verificarCodigo).toHaveBeenCalledWith(ANA, "123456");
+  });
+
+  it("rechaza un código mal escrito sin consultar", async () => {
+    const { autenticacion, verificar } = armar();
+    expect(await verificar(ANA, "abc")).toBe(false);
+    expect(autenticacion.verificarCodigo).not.toHaveBeenCalled();
   });
 });
 

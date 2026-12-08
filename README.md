@@ -85,7 +85,7 @@ cp .env.example .env.local
 
 **`.env.local` nunca se commitea.** Ahí van tus claves, y ahí se quedan.
 
-Completá las variables de Supabase en `.env.local`. Las de PPI son opcionales por ahora. Si falta una obligatoria, la app no arranca y dice cuál es. Para revisarlo sin levantar la app:
+Completá en `.env.local` las variables de Supabase y `EMAILS_PERMITIDOS`, la lista de quiénes pueden entrar. Las de PPI son opcionales por ahora. Si falta una obligatoria, la app no arranca y dice cuál es. Para revisarlo sin levantar la app:
 
 ```bash
 npm run env:check
@@ -97,20 +97,24 @@ npm run dev
 
 Abrí http://localhost:3000.
 
-Para usar una base local en vez de un proyecto en la nube, con Docker abierto, `npx supabase start` muestra la URL y las claves locales.
+Para usar una base local en vez de un proyecto en la nube, con Docker abierto, `npm run db:start` muestra la URL y las claves locales.
 
 ### Comandos
 
-| Comando             | Qué hace                            |
-| ------------------- | ----------------------------------- |
-| `npm run dev`       | Servidor de desarrollo              |
-| `npm run build`     | Build de producción                 |
-| `npm start`         | Sirve el build (respeta `PORT`)     |
-| `npm run lint`      | ESLint                              |
-| `npm run typecheck` | TypeScript                          |
-| `npm test`          | Tests                               |
-| `npm run format`    | Formatea con Prettier               |
-| `npm run env:check` | Revisa la configuración del entorno |
+| Comando                    | Qué hace                            |
+| -------------------------- | ----------------------------------- |
+| `npm run dev`              | Servidor de desarrollo              |
+| `npm run build`            | Build de producción                 |
+| `npm start`                | Sirve el build (respeta `PORT`)     |
+| `npm run lint`             | ESLint                              |
+| `npm run typecheck`        | TypeScript                          |
+| `npm test`                 | Tests                               |
+| `npm run db:start`         | Levanta Supabase local              |
+| `npm run db:stop`          | Apaga Supabase local                |
+| `npm run test:db`          | Tests de permisos de la base        |
+| `npm run test:integracion` | Tests contra Supabase local         |
+| `npm run format`           | Formatea con Prettier               |
+| `npm run env:check`        | Revisa la configuración del entorno |
 
 ## Cómo trabajamos
 

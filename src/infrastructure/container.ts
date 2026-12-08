@@ -1,17 +1,54 @@
+import { calcularPatrimonio } from "@/application/calcular-patrimonio";
+import { crearCuenta } from "@/application/crear-cuenta";
+import { pedirCodigo, verificarCodigo } from "@/application/ingreso";
+import { registrarMovimiento } from "@/application/registrar-movimiento";
+import { entorno } from "@/config/env";
 import type { BrokerAdapter } from "@/domain/puertos/broker";
 import { RegistroBrokers } from "@/infrastructure/brokers/registro";
 import { logger } from "@/infrastructure/logger";
+import { AutenticacionSupabase } from "@/infrastructure/supabase/autenticacion";
+import {
+  clienteAdmin,
+  clienteDeSesion,
+} from "@/infrastructure/supabase/clientes";
+import { CotizacionesSupabase } from "@/infrastructure/supabase/cotizaciones";
+import { CuentasSupabase } from "@/infrastructure/supabase/cuentas";
+import { MovimientosSupabase } from "@/infrastructure/supabase/movimientos";
+
+const generarId = () => crypto.randomUUID();
 
 /**
  * Composition root: el único lugar donde se eligen implementaciones concretas
- * y se inyectan en los casos de uso. Solo del lado del servidor.
+ * y se inyectan en los casos de uso. Solo del lado del servidor, y uno por
+ * pedido: lleva la sesión del usuario.
  */
-export function crearContainer() {
+export async function crearContainer() {
   // Sumar un broker = su archivo nuevo + una línea acá.
   // TODO: PpiAdapter, cuando pase contratoBroker.
   const brokers: BrokerAdapter[] = [];
 
-  // TODO: repositorios de Supabase y proveedor de cotizaciones, y con ellos los
-  // casos de uso de src/application.
-  return { logger, brokers: new RegistroBrokers(brokers) };
+  const cliente = await clienteDeSesion();
+  const cuentas = new CuentasSupabase(cliente);
+  const movimientos = new MovimientosSupabase(cliente);
+  const cotizaciones = new CotizacionesSupabase(cliente);
+  const autenticacion = new AutenticacionSupabase(cliente, clienteAdmin());
+  const ingreso = {
+    autenticacion,
+    emailsPermitidos: entorno().EMAILS_PERMITIDOS,
+  };
+
+  return {
+    logger,
+    brokers: new RegistroBrokers(brokers),
+    pedirCodigo: pedirCodigo(ingreso),
+    verificarCodigo: verificarCodigo(ingreso),
+    cerrarSesion: () => autenticacion.cerrarSesion(),
+    crearCuenta: crearCuenta({ cuentas, generarId }),
+    registrarMovimiento: registrarMovimiento({
+      movimientos,
+      cotizaciones,
+      generarId,
+    }),
+    calcularPatrimonio: calcularPatrimonio({ cuentas, cotizaciones }),
+  };
 }
