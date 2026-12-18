@@ -46,6 +46,10 @@ export class MovimientosEnMemoria implements RepositorioMovimientos {
     this.porId.delete(id);
   }
 
+  async buscar(id: string) {
+    return this.porId.get(id);
+  }
+
   async listar({ desde, hasta }: RangoFechas) {
     return [...this.porId.values()]
       .filter(({ fecha }) => fecha >= desde && fecha <= hasta)

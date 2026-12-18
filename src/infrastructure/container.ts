@@ -1,5 +1,6 @@
 import { calcularPatrimonio } from "@/application/calcular-patrimonio";
 import { crearCuenta } from "@/application/crear-cuenta";
+import { editarCarga } from "@/application/editar-carga";
 import { pedirCodigo, verificarCodigo } from "@/application/ingreso";
 import { listarCuentas } from "@/application/listar-cuentas";
 import { listarMovimientos } from "@/application/listar-movimientos";
@@ -71,6 +72,7 @@ export async function crearContainer() {
       categorias,
       cotizaciones,
     }),
+    editarCarga: editarCarga({ cuentas, movimientos, cotizaciones }),
     borrarMovimiento: (id: string) => movimientos.borrar(id),
     prepararCarga: prepararCarga({ cuentas, categorias, cotizaciones }),
     prepararInicio: prepararInicio({

@@ -1,6 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
+import type { DatosCarga } from "@/application/registrar-carga";
 import { leerMonto } from "@/domain/dinero";
 import { esFechaValida, fechaEnArgentina } from "@/domain/fecha";
 import { crearContainer } from "@/infrastructure/container";
@@ -40,7 +41,7 @@ export type TipoCarga = "gasto" | "ingreso" | "transferencia";
 
 export interface EstadoCarga {
   /** El movimiento recién guardado, para poder deshacerlo. */
-  guardado?: { id: string; tipo: TipoCarga };
+  guardado?: { id: string; tipo: TipoCarga; editado: boolean };
   error?: string;
 }
 
@@ -61,6 +62,8 @@ export async function guardarMovimiento(
   _previo: EstadoCarga,
   datos: FormData,
 ): Promise<EstadoCarga> {
+  // Con id, se edita ese movimiento; sin id, se carga uno nuevo.
+  const id = texto(datos.get("id"));
   const tipo = texto(datos.get("tipo")) as TipoCarga;
   const cuentaId = texto(datos.get("cuenta"));
   const fecha = texto(datos.get("fecha"));
@@ -75,6 +78,8 @@ export async function guardarMovimiento(
   }
 
   const container = await crearContainer();
+  const guardar = (carga: DatosCarga) =>
+    id ? container.editarCarga(id, carga) : container.registrarCarga(carga);
   try {
     let movimiento;
     if (tipo === "transferencia") {
@@ -82,7 +87,7 @@ export async function guardarMovimiento(
       if (!cuentaDestinoId || cuentaDestinoId === cuentaId) {
         return { error: "Elegí otra cuenta de destino." };
       }
-      movimiento = await container.registrarCarga({
+      movimiento = await guardar({
         tipo,
         cuentaId,
         cuentaDestinoId,
@@ -94,7 +99,7 @@ export async function guardarMovimiento(
     } else {
       const categoriaId = texto(datos.get("categoria"));
       if (!categoriaId) return { error: "Elegí una categoría." };
-      movimiento = await container.registrarCarga({
+      movimiento = await guardar({
         tipo,
         cuentaId,
         categoriaId,
@@ -104,7 +109,7 @@ export async function guardarMovimiento(
       });
     }
     refresh();
-    return { guardado: { id: movimiento.id, tipo } };
+    return { guardado: { id: movimiento.id, tipo, editado: Boolean(id) } };
   } catch (error) {
     if (error instanceof RangeError) return { error: error.message };
     container.logger.error("guardar_movimiento_fallo", { error });

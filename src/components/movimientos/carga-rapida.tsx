@@ -10,6 +10,7 @@ import {
   guardarMovimiento,
   type TipoCarga,
 } from "@/app/(app)/movimientos/acciones";
+import type { Edicion } from "@/components/movimientos/filas";
 import { iconoDeCategoria } from "@/components/movimientos/icono-categoria";
 import { mostrar, type Tecla, teclear } from "@/components/movimientos/teclado";
 import { Button } from "@/components/ui/button";
@@ -88,39 +89,50 @@ function Opcion({
   );
 }
 
-/** El contenido del sheet "Nuevo movimiento". */
+/**
+ * El formulario de "Nuevo movimiento". Con `inicial`, arranca con los valores
+ * de un movimiento existente y al guardar lo reemplaza.
+ */
 export function CargaRapida({
   datos,
   alGuardar,
+  inicial,
 }: {
   datos: DatosSheet;
   alGuardar: (guardado: NonNullable<EstadoCarga["guardado"]>) => void;
+  inicial?: Edicion;
 }) {
   const { cuentas, categorias } = datos;
   const mep = datos.mep ? new Decimal(datos.mep) : undefined;
 
-  const [tipo, setTipo] = useState<TipoCarga>("gasto");
-  const [tecleado, setTecleado] = useState("");
-  const [tecleadoDestino, setTecleadoDestino] = useState("");
+  const [tipo, setTipo] = useState<TipoCarga>(inicial?.tipo ?? "gasto");
+  const [tecleado, setTecleado] = useState(inicial?.monto ?? "");
+  const [tecleadoDestino, setTecleadoDestino] = useState(
+    inicial?.montoDestino ?? "",
+  );
   const [editando, setEditando] = useState<"sale" | "llega">("sale");
   const [cuentaId, setCuentaId] = useState(() => {
+    if (inicial && cuentas.some((c) => c.id === inicial.cuentaId)) {
+      return inicial.cuentaId;
+    }
     const ultima =
       typeof window === "undefined" ? null : localStorage.getItem(MEMORIA);
     return cuentas.some((c) => c.id === ultima)
       ? ultima!
       : (cuentas[0]?.id ?? "");
   });
-  const [destinoId, setDestinoId] = useState("");
-  const [categoriaId, setCategoriaId] = useState("");
-  const [fecha, setFecha] = useState(hoy);
-  const [nota, setNota] = useState("");
-  const [conNota, setConNota] = useState(false);
+  const [destinoId, setDestinoId] = useState(inicial?.cuentaDestinoId ?? "");
+  const [categoriaId, setCategoriaId] = useState(inicial?.categoriaId ?? "");
+  const [fecha, setFecha] = useState(inicial?.fecha ?? hoy);
+  const [nota, setNota] = useState(inicial?.nota ?? "");
+  const [conNota, setConNota] = useState(Boolean(inicial?.nota));
 
   const [{ error }, accion, guardando] = useActionState(
     async (previo: EstadoCarga, form: FormData) => {
       const resultado = await guardarMovimiento(previo, form);
       if (resultado.guardado) {
-        localStorage.setItem(MEMORIA, cuentaId);
+        // Corregir uno viejo no cambia cuál es "tu" cuenta de siempre.
+        if (!inicial) localStorage.setItem(MEMORIA, cuentaId);
         alGuardar(resultado.guardado);
       }
       return resultado;
@@ -208,6 +220,7 @@ export function CargaRapida({
 
   return (
     <form action={accion} className="flex flex-col gap-5 px-4">
+      {inicial && <input type="hidden" name="id" value={inicial.id} />}
       <input type="hidden" name="monto" value={tecleado} />
       <input
         type="hidden"
@@ -458,7 +471,7 @@ export function CargaRapida({
             onChange={(e) => setNota(e.target.value)}
             placeholder="Ej.: cumple de Juli"
             maxLength={140}
-            autoFocus
+            autoFocus={!inicial}
             aria-label="Nota"
             className="h-12 w-full rounded-lg border border-borde-fuerte bg-superficie px-4 text-texto outline-none placeholder:text-texto-terciario focus-visible:border-marca focus-visible:ring-3 focus-visible:ring-marca/50"
           />
@@ -496,7 +509,11 @@ export function CargaRapida({
 
       <div className="flex flex-col gap-2">
         <Button type="submit" size="lg" disabled={!!falta || guardando}>
-          {guardando ? "Guardando…" : `Guardar ${nombreTipo}`}
+          {guardando
+            ? "Guardando…"
+            : inicial
+              ? "Guardar cambios"
+              : `Guardar ${nombreTipo}`}
         </Button>
         <p className="min-h-4 text-center tipo-caption text-texto-terciario">
           {falta}
