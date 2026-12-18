@@ -1,0 +1,21 @@
+{
+  "imports": {
+    "@/application/sincronizar-brokers": "../../../src/application/sincronizar-brokers.ts",
+    "@/domain/cartera": "../../../src/domain/cartera.ts",
+    "@/domain/categoria": "../../../src/domain/categoria.ts",
+    "@/domain/cuenta": "../../../src/domain/cuenta.ts",
+    "@/domain/dinero": "../../../src/domain/dinero.ts",
+    "@/domain/fecha": "../../../src/domain/fecha.ts",
+    "@/domain/movimiento": "../../../src/domain/movimiento.ts",
+    "@/domain/patrimonio": "../../../src/domain/patrimonio.ts",
+    "@/domain/plantilla": "../../../src/domain/plantilla.ts",
+    "@/domain/presupuesto": "../../../src/domain/presupuesto.ts",
+    "@/domain/puertos/broker": "../../../src/domain/puertos/broker.ts",
+    "@/domain/puertos/repositorios": "../../../src/domain/puertos/repositorios.ts",
+    "@/infrastructure/brokers/ppi/ppi-adapter": "../../../src/infrastructure/brokers/ppi/ppi-adapter.ts",
+    "@/infrastructure/brokers/registro": "../../../src/infrastructure/brokers/registro.ts",
+    "@/infrastructure/supabase/sync-brokers": "../../../src/infrastructure/supabase/sync-brokers.ts",
+    "decimal.js": "npm:decimal.js@10.6.0",
+    "zod": "npm:zod@4.6.7"
+  }
+}

@@ -10,6 +10,8 @@ export interface Saldo {
 export interface Posicion {
   ticker: string;
   descripcion: string;
+  /** El tipo de activo como lo agrupa el broker ("Acciones", "CEDEARS"). */
+  clase?: string;
   cantidad: Decimal;
   precio: Dinero;
   valuacion: Dinero;
@@ -74,4 +76,24 @@ export interface BrokerAdapter
     LectorMovimientos {
   readonly id: string;
   readonly nombre: string;
+}
+
+/** Un dato que pide un broker para conectarse. Cada campo va a la pantalla. */
+export interface CampoCredencial {
+  clave: string;
+  etiqueta: string;
+}
+
+/** Las claves de un usuario en un broker, por `CampoCredencial.clave`. */
+export type Credenciales = Readonly<Record<string, string>>;
+
+/**
+ * Arma el adaptador de un broker con las claves de un usuario. El registro
+ * guarda fábricas y no adaptadores porque cada usuario tiene sus claves.
+ */
+export interface FabricaBroker {
+  readonly id: string;
+  readonly nombre: string;
+  readonly campos: readonly CampoCredencial[];
+  crear(credenciales: Credenciales): BrokerAdapter;
 }

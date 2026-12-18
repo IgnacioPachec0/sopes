@@ -10,7 +10,22 @@ const base = {
 
 describe("leerEntorno", () => {
   it("acepta Supabase sin PPI", () => {
-    expect(leerEntorno({ ...base, PPI_PUBLIC_KEY: "" }).ppi).toBeUndefined();
+    expect(leerEntorno({ ...base, PPI_API_BASE_URL: "" }).ppi).toBeUndefined();
+  });
+
+  it("acepta PPI completo", () => {
+    const ppi = {
+      PPI_API_BASE_URL: "https://ppi.example.test",
+      PPI_AUTHORIZED_CLIENT: "cliente",
+      PPI_CLIENT_KEY: "clave",
+    };
+    expect(leerEntorno({ ...base, ...ppi }).ppi).toEqual(ppi);
+  });
+
+  it("rechaza PPI a medio configurar", () => {
+    expect(() =>
+      leerEntorno({ ...base, PPI_API_BASE_URL: "https://ppi.example.test" }),
+    ).toThrow(/PPI_AUTHORIZED_CLIENT, PPI_CLIENT_KEY/);
   });
 
   it("nombra lo que falta, incluidas las vacías", () => {
@@ -19,10 +34,15 @@ describe("leerEntorno", () => {
     ).toThrow("SUPABASE_SERVICE_ROLE_KEY");
   });
 
-  it("rechaza PPI a medio configurar", () => {
-    expect(() => leerEntorno({ ...base, PPI_PUBLIC_KEY: "x" })).toThrow(
-      /PPI_API_BASE_URL, PPI_PRIVATE_KEY/,
-    );
+  it("rechaza una URL de PPI inválida", () => {
+    expect(() =>
+      leerEntorno({
+        ...base,
+        PPI_API_BASE_URL: "x",
+        PPI_AUTHORIZED_CLIENT: "c",
+        PPI_CLIENT_KEY: "k",
+      }),
+    ).toThrow("PPI_API_BASE_URL");
   });
 
   it("normaliza la lista de emails", () => {

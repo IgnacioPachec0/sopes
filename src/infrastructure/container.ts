@@ -1,8 +1,10 @@
 import { archivarCuenta } from "@/application/archivar-cuenta";
+import { conectarBroker } from "@/application/conectar-broker";
 import { calcularPatrimonio } from "@/application/calcular-patrimonio";
 import { crearCuenta } from "@/application/crear-cuenta";
 import { editarCarga } from "@/application/editar-carga";
 import { pedirCodigo, verificarCodigo } from "@/application/ingreso";
+import { prepararInversiones } from "@/application/preparar-inversiones";
 import { listarCuentas } from "@/application/listar-cuentas";
 import { listarMovimientos } from "@/application/listar-movimientos";
 import { guardarPlantilla } from "@/application/plantillas";
@@ -12,7 +14,8 @@ import { definirPresupuestos } from "@/application/presupuestos";
 import { registrarCarga } from "@/application/registrar-carga";
 import { registrarMovimiento } from "@/application/registrar-movimiento";
 import { entorno } from "@/config/env";
-import type { BrokerAdapter } from "@/domain/puertos/broker";
+import type { FabricaBroker } from "@/domain/puertos/broker";
+import { fabricaPpi } from "@/infrastructure/brokers/ppi/ppi-adapter";
 import { RegistroBrokers } from "@/infrastructure/brokers/registro";
 import { logger } from "@/infrastructure/logger";
 import { AutenticacionSupabase } from "@/infrastructure/supabase/autenticacion";
@@ -20,7 +23,9 @@ import {
   clienteAdmin,
   clienteDeSesion,
 } from "@/infrastructure/supabase/clientes";
+import { CarterasSupabase } from "@/infrastructure/supabase/carteras";
 import { CategoriasSupabase } from "@/infrastructure/supabase/categorias";
+import { ConexionesBrokerSupabase } from "@/infrastructure/supabase/conexiones-broker";
 import { CotizacionesSupabase } from "@/infrastructure/supabase/cotizaciones";
 import { CuentasSupabase } from "@/infrastructure/supabase/cuentas";
 import { MovimientosSupabase } from "@/infrastructure/supabase/movimientos";
@@ -35,17 +40,31 @@ const generarId = () => crypto.randomUUID();
  * pedido: lleva la sesión del usuario.
  */
 export async function crearContainer() {
-  // Sumar un broker = su archivo nuevo + una línea acá.
-  // TODO: PpiAdapter, cuando pase contratoBroker.
-  const brokers: BrokerAdapter[] = [];
-
+  // Primero la sesión: lee cookies, y así el entorno se lee por pedido y no
+  // en el build (ver clienteDeSesion).
   const cliente = await clienteDeSesion();
+  // Sumar un broker = su archivo nuevo + una línea acá. PPI solo si está
+  // configurado.
+  const { ppi } = entorno();
+  const brokers = new RegistroBrokers<FabricaBroker>([
+    ...(ppi
+      ? [
+          fabricaPpi({
+            baseUrl: ppi.PPI_API_BASE_URL,
+            authorizedClient: ppi.PPI_AUTHORIZED_CLIENT,
+            clientKey: ppi.PPI_CLIENT_KEY,
+          }),
+        ]
+      : []),
+  ]);
   const cuentas = new CuentasSupabase(cliente);
   const movimientos = new MovimientosSupabase(cliente);
   const cotizaciones = new CotizacionesSupabase(cliente);
   const categorias = new CategoriasSupabase(cliente);
   const presupuestos = new PresupuestosSupabase(cliente);
   const plantillas = new PlantillasSupabase(cliente);
+  const conexiones = new ConexionesBrokerSupabase(cliente);
+  const carteras = new CarterasSupabase(cliente);
   const autenticacion = new AutenticacionSupabase(cliente, clienteAdmin());
   const registrar = registrarMovimiento({
     movimientos,
@@ -59,7 +78,10 @@ export async function crearContainer() {
 
   return {
     logger,
-    brokers: new RegistroBrokers(brokers),
+    brokers,
+    conexionesBroker: () => conexiones.listar(),
+    conectarBroker: conectarBroker({ brokers, conexiones }),
+    desconectarBroker: (broker: string) => conexiones.desconectar(broker),
     pedirCodigo: pedirCodigo(ingreso),
     verificarCodigo: verificarCodigo(ingreso),
     cerrarSesion: () => autenticacion.cerrarSesion(),
@@ -92,6 +114,12 @@ export async function crearContainer() {
       categorias,
       movimientos,
       presupuestos,
+      cotizaciones,
+      carteras,
+    }),
+    prepararInversiones: prepararInversiones({
+      conexiones,
+      carteras,
       cotizaciones,
     }),
     definirPresupuestos: definirPresupuestos({ presupuestos }),

@@ -17,10 +17,12 @@ const emails = z.preprocess(
   z.array(z.email()).min(1),
 );
 
+// Cómo se conecta la app a PPI. Las claves de cada usuario NO van acá: las
+// carga en la app y van cifradas a Vault.
 const esquemaPpi = z.object({
   PPI_API_BASE_URL: url,
-  PPI_PUBLIC_KEY: texto,
-  PPI_PRIVATE_KEY: texto,
+  PPI_AUTHORIZED_CLIENT: texto,
+  PPI_CLIENT_KEY: texto,
 });
 
 const esquemaBase = z.object({

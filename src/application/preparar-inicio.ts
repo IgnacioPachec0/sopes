@@ -1,7 +1,8 @@
 import Decimal from "decimal.js";
+import { carterasAlCierre, totalCarteraUsd } from "@/domain/cartera";
 import type { Categoria } from "@/domain/categoria";
 import { agruparCuentas, type Cuenta } from "@/domain/cuenta";
-import type { Dinero } from "@/domain/dinero";
+import { type Dinero, sumar } from "@/domain/dinero";
 import { patrimonioPorMes } from "@/domain/evolucion";
 import { moverMes, rangoDelMes } from "@/domain/fecha";
 import type { Movimiento } from "@/domain/movimiento";
@@ -17,6 +18,7 @@ import {
   type ProveedorCotizaciones,
 } from "@/domain/puertos/cotizaciones";
 import type {
+  LectorCarteras,
   LectorCategorias,
   LectorCuentas,
   RepositorioMovimientos,
@@ -58,6 +60,7 @@ export function prepararInicio(deps: {
   movimientos: RepositorioMovimientos;
   presupuestos: RepositorioPresupuestos;
   cotizaciones: ProveedorCotizaciones;
+  carteras: LectorCarteras;
 }) {
   return async (hoy: string): Promise<DatosInicio> => {
     const esteMes = hoy.slice(0, 7);
@@ -67,16 +70,19 @@ export function prepararInicio(deps: {
     // Para reconstruir los cierres hacen falta los movimientos desde el
     // primer cierre del gráfico en adelante.
     const desde = rangoDelMes(meses[0]!).hasta;
-    const [cuentas, categorias, movimientos, topes, mep] = await Promise.all([
-      deps.cuentas.listar(),
-      deps.categorias.listar(),
-      deps.movimientos.listar({ desde, hasta: hoy }),
-      deps.presupuestos.listarHasta(esteMes),
-      deps.cotizaciones.obtenerMep().catch((error: unknown) => {
-        if (error instanceof CotizacionNoDisponible) return undefined;
-        throw error;
-      }),
-    ]);
+    const [cuentas, categorias, movimientos, topes, mep, carteras, fotos] =
+      await Promise.all([
+        deps.cuentas.listar(),
+        deps.categorias.listar(),
+        deps.movimientos.listar({ desde, hasta: hoy }),
+        deps.presupuestos.listarHasta(esteMes),
+        deps.cotizaciones.obtenerMep().catch((error: unknown) => {
+          if (error instanceof CotizacionNoDisponible) return undefined;
+          throw error;
+        }),
+        deps.carteras.listar(),
+        deps.carteras.fotos(rangoDelMes(meses[0]!).desde),
+      ]);
     const movimientosDelMes = movimientos.filter((m) =>
       m.fecha.startsWith(esteMes),
     );
@@ -112,14 +118,34 @@ export function prepararInicio(deps: {
         lista.map((c) => c.saldo),
         mep,
       );
+    // Los brokers sincronizados (PPI) se suman a lo invertido: hoy, con la
+    // cartera actual; en los meses pasados, con la última foto de cada mes.
+    const sincronizado = carteras
+      .filter((c) => c.actualizadaEn)
+      .map((c) => totalCarteraUsd(c, mep))
+      .reduce(sumar, enUsd([]));
+    const evolucion = patrimonioPorMes(cuentas, movimientos, meses, mep).map(
+      (punto, i) => ({
+        ...punto,
+        total: sumar(
+          punto.total,
+          i === meses.length - 1
+            ? sincronizado
+            : patrimonioEnUsd(
+                carterasAlCierre(fotos, rangoDelMes(punto.mes)),
+                mep,
+              ),
+        ),
+      }),
+    );
     return {
       ...base,
       mep,
       patrimonio: {
-        total: enUsd(cuentas),
+        total: sumar(enUsd(cuentas), sincronizado),
         liquido: enUsd(liquidez),
-        invertido: enUsd(broker),
-        evolucion: patrimonioPorMes(cuentas, movimientos, meses, mep),
+        invertido: sumar(enUsd(broker), sincronizado),
+        evolucion,
       },
     };
   };

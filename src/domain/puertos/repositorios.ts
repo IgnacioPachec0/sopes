@@ -1,9 +1,16 @@
+import type { Cartera, FotoCartera } from "@/domain/cartera";
 import type { Categoria } from "@/domain/categoria";
 import type { Cuenta } from "@/domain/cuenta";
 import type { Movimiento } from "@/domain/movimiento";
 import type { Plantilla } from "@/domain/plantilla";
 import type { Presupuesto } from "@/domain/presupuesto";
-import type { MovimientoBroker, RangoFechas } from "@/domain/puertos/broker";
+import type {
+  Credenciales,
+  MovimientoBroker,
+  Posicion,
+  RangoFechas,
+  Saldo,
+} from "@/domain/puertos/broker";
 
 // Los repositorios ya están limitados al usuario de la sesión.
 
@@ -38,15 +45,60 @@ export interface RepositorioMovimientos extends EscritorMovimientos {
   buscar(id: string): Promise<Movimiento | undefined>;
 }
 
-export interface RepositorioMovimientosBroker {
+export interface LectorCarteras {
+  /** Lo último sincronizado de cada broker del usuario, por broker. */
+  listar(): Promise<Cartera[]>;
+  /** Las fotos diarias desde una fecha (YYYY-MM-DD) inclusive. */
+  fotos(desde: string): Promise<FotoCartera[]>;
+}
+
+/** Lo que se trae de un broker en una sincronización. */
+export interface FotoBroker {
+  saldos: Saldo[];
+  posiciones: Posicion[];
+  movimientos: MovimientoBroker[];
+}
+
+export interface ConexionParaSincronizar {
+  usuarioId: string;
+  broker: string;
+  credenciales: Credenciales;
+}
+
+/** Lo que usa el worker, con el service role: ve a todos los usuarios. */
+export interface RepositorioSyncBrokers {
+  /** Las conexiones activas, con sus claves descifradas. */
+  conexionesActivas(): Promise<ConexionParaSincronizar[]>;
   /**
-   * Idempotente: identifica cada movimiento por (brokerId, idExterno), así que
-   * repetir la llamada no duplica nada.
+   * Todo o nada: reemplaza saldos y posiciones, y suma los movimientos sin
+   * duplicar (por `idExterno`). Se puede repetir sin riesgo.
    */
-  guardarTodos(
-    brokerId: string,
-    movimientos: MovimientoBroker[],
+  guardar(usuarioId: string, broker: string, foto: FotoBroker): Promise<void>;
+  /** `rechazada`: el broker ya no acepta las claves. `error`: un código corto. */
+  registrarFallo(
+    usuarioId: string,
+    broker: string,
+    fallo: { rechazada: boolean; error: string },
   ): Promise<void>;
+}
+
+export interface ConexionBroker {
+  broker: string;
+  /** "rechazada" si una sincronización vio que el broker ya no las acepta. */
+  estado: "activa" | "rechazada";
+  /** Instante ISO. */
+  conectadaEn: string;
+}
+
+export interface RepositorioConexionesBroker {
+  listar(): Promise<ConexionBroker[]>;
+  /**
+   * Guarda las claves cifradas, o las reemplaza si ya estaban. No hay forma
+   * de volver a leerlas desde la app: solo las descifran los workers.
+   */
+  guardar(broker: string, credenciales: Credenciales): Promise<void>;
+  /** Borra la conexión y sus claves. No falla si no estaba. */
+  desconectar(broker: string): Promise<void>;
 }
 
 export interface RepositorioPresupuestos {
