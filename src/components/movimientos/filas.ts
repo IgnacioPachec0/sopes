@@ -26,6 +26,41 @@ export interface FilaMovimiento {
   busqueda: string;
   /** Lo que muestra el detalle, en orden. */
   campos: { etiqueta: string; valor: string }[];
+  /** Los valores tal cual, para abrir el formulario al editar. */
+  edicion: Edicion;
+}
+
+/** Un movimiento como lo deja el formulario: montos como se teclean ("1500,5"). */
+export interface Edicion {
+  id: string;
+  tipo: Movimiento["tipo"];
+  cuentaId: string;
+  cuentaDestinoId?: string;
+  categoriaId?: string;
+  monto: string;
+  montoDestino?: string;
+  fecha: string;
+  nota: string;
+}
+
+const tecleado = (d: Dinero) => d.monto.toFixed().replace(".", ",");
+
+function aEdicion(m: Movimiento): Edicion {
+  const comunes = {
+    id: m.id,
+    tipo: m.tipo,
+    cuentaId: m.cuentaId,
+    monto: tecleado(m.dinero),
+    fecha: m.fecha,
+    nota: m.nota,
+  };
+  return m.tipo === "transferencia"
+    ? {
+        ...comunes,
+        cuentaDestinoId: m.cuentaDestinoId,
+        montoDestino: tecleado(m.dineroDestino),
+      }
+    : { ...comunes, categoriaId: m.categoriaId };
 }
 
 const TIPO = {
@@ -132,6 +167,7 @@ export function aFilas(
       efecto: efectoEn(moneda, m, mep)?.toString(),
       busqueda: sinTildes(`${titulo} ${detalle} ${m.nota}`),
       campos,
+      edicion: aEdicion(m),
     };
   });
 }

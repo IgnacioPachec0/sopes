@@ -2,6 +2,7 @@ import Decimal from "decimal.js";
 import { describe, expect, it, vi } from "vitest";
 import { calcularPatrimonio } from "@/application/calcular-patrimonio";
 import { crearCuenta } from "@/application/crear-cuenta";
+import { editarCarga } from "@/application/editar-carga";
 import { pedirCodigo, verificarCodigo } from "@/application/ingreso";
 import { listarCuentas } from "@/application/listar-cuentas";
 import { listarMovimientos } from "@/application/listar-movimientos";
@@ -258,6 +259,91 @@ describe("presupuestos", () => {
       ]),
     ).rejects.toThrow(RangeError);
     expect(await repo.listarHasta("2026-12")).toEqual([]);
+  });
+});
+
+describe("editarCarga", () => {
+  const pesos = {
+    id: "p",
+    nombre: "Galicia",
+    tipo: "banco" as const,
+    saldo: dinero(0, "ARS"),
+  };
+  const dolares = {
+    id: "u",
+    nombre: "Caja USD",
+    tipo: "banco" as const,
+    saldo: dinero(0, "USD"),
+  };
+  const original = {
+    id: "m",
+    tipo: "gasto" as const,
+    cuentaId: "p",
+    categoriaId: "super",
+    dinero: dinero(1500, "ARS"),
+    fecha: "2026-12-10",
+    nota: "",
+    cotizacionMep: new Decimal(1200),
+  };
+  const preparar = async () => {
+    const movimientos = new MovimientosEnMemoria();
+    await movimientos.guardar(original);
+    const editar = editarCarga({
+      cuentas: new CuentasEnMemoria([pesos, dolares]),
+      movimientos,
+      cotizaciones: new CotizacionesEnMemoria("1500"),
+    });
+    return { movimientos, editar };
+  };
+
+  it("reemplaza el movimiento y conserva el dólar del día en que se anotó", async () => {
+    const { movimientos, editar } = await preparar();
+    await editar("m", {
+      tipo: "gasto",
+      cuentaId: "u",
+      categoriaId: "delivery",
+      monto: new Decimal(12),
+      fecha: "2026-12-09",
+      nota: "Pizza",
+    });
+    expect(await movimientos.buscar("m")).toEqual({
+      ...original,
+      cuentaId: "u",
+      categoriaId: "delivery",
+      dinero: dinero(12, "USD"),
+      fecha: "2026-12-09",
+      nota: "Pizza",
+    });
+  });
+
+  it("puede pasar un gasto a transferencia", async () => {
+    const { movimientos, editar } = await preparar();
+    await editar("m", {
+      tipo: "transferencia",
+      cuentaId: "p",
+      cuentaDestinoId: "u",
+      monto: new Decimal(12000),
+      montoDestino: new Decimal(10),
+      fecha: "2026-12-10",
+    });
+    const editado = await movimientos.buscar("m");
+    expect(editado?.tipo).toBe("transferencia");
+    expect(
+      editado && "categoriaId" in editado && editado.categoriaId,
+    ).toBeFalsy();
+  });
+
+  it("no inventa un movimiento que ya no existe", async () => {
+    const { editar } = await preparar();
+    await expect(
+      editar("otro", {
+        tipo: "gasto",
+        cuentaId: "p",
+        categoriaId: "super",
+        monto: new Decimal(1),
+        fecha: "2026-12-10",
+      }),
+    ).rejects.toThrow("ya no existe");
   });
 });
 

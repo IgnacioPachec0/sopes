@@ -79,6 +79,10 @@ function aFila(m: Movimiento) {
   };
 }
 
+// Los numeric como texto: así no pasan por number y no pierden precisión.
+const COLUMNAS =
+  "id, tipo, cuenta_id, monto::text, moneda, cuenta_destino_id, monto_destino::text, moneda_destino, categoria_id, fecha, nota, cotizacion_mep::text";
+
 /** RLS limita todo al usuario de la sesión. */
 export class MovimientosSupabase implements RepositorioMovimientos {
   constructor(private readonly cliente: SupabaseClient) {}
@@ -97,14 +101,22 @@ export class MovimientosSupabase implements RepositorioMovimientos {
   async listar({ desde, hasta }: RangoFechas): Promise<Movimiento[]> {
     const { data } = await this.cliente
       .from("movimientos")
-      .select(
-        "id, tipo, cuenta_id, monto::text, moneda, cuenta_destino_id, monto_destino::text, moneda_destino, categoria_id, fecha, nota, cotizacion_mep::text",
-      )
+      .select(COLUMNAS)
       .gte("fecha", desde)
       .lte("fecha", hasta)
       .order("fecha", { ascending: false })
       .order("creado_en", { ascending: false })
       .throwOnError();
     return filas.parse(data).map(aMovimiento);
+  }
+
+  async buscar(id: string): Promise<Movimiento | undefined> {
+    const { data } = await this.cliente
+      .from("movimientos")
+      .select(COLUMNAS)
+      .eq("id", id)
+      .throwOnError();
+    const [fila] = filas.parse(data);
+    return fila && aMovimiento(fila);
   }
 }

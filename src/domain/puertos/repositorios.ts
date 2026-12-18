@@ -31,6 +31,8 @@ export interface EscritorMovimientos {
 export interface RepositorioMovimientos extends EscritorMovimientos {
   /** Del más nuevo al más viejo. */
   listar(rango: RangoFechas): Promise<Movimiento[]>;
+  /** El movimiento con ese id, o undefined si no existe (o no es tuyo). */
+  buscar(id: string): Promise<Movimiento | undefined>;
 }
 
 export interface RepositorioMovimientosBroker {

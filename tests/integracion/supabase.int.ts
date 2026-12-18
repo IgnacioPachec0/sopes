@@ -124,8 +124,11 @@ it("guarda y lee cuentas y movimientos sin perder precisión", async () => {
   // Deshacer: Beto no puede borrar lo de Ana; Ana sí.
   await new MovimientosSupabase(beto).borrar(gasto.id);
   expect(await movimientos.listar(RANGO)).toHaveLength(2);
+  expect(await movimientos.buscar(gasto.id)).toEqual(gasto);
+  expect(await new MovimientosSupabase(beto).buscar(gasto.id)).toBeUndefined();
   await movimientos.borrar(gasto.id);
   await movimientos.borrar(gasto.id); // otra vez: no falla
+  expect(await movimientos.buscar(gasto.id)).toBeUndefined();
   expect(await movimientos.listar(RANGO)).toEqual([
     { ...transferencia, cotizacionMep: undefined },
   ]);

@@ -1,13 +1,14 @@
 "use client";
 
-import { Check, Plus, Undo2 } from "lucide-react";
-import { useRef, useState, useTransition } from "react";
+import { Plus } from "lucide-react";
+import { useState, useTransition } from "react";
 import {
   type DatosSheet,
   datosParaCargar,
   borrarMovimiento,
   type EstadoCarga,
 } from "@/app/(app)/movimientos/acciones";
+import { Avisos, avisar } from "@/components/avisos";
 import { CargaRapida } from "@/components/movimientos/carga-rapida";
 import { Button } from "@/components/ui/button";
 import {
@@ -27,24 +28,10 @@ const LISTO: Record<Guardado["tipo"], string> = {
   transferencia: "Listo, transferencia guardada",
 };
 
-/** El aviso dura lo justo para tocar "Deshacer" sin estorbar. */
-const DURACION_AVISO = 5000;
-
 export function BotonAgregar() {
   const [abierto, setAbierto] = useState(false);
   const [datos, setDatos] = useState<DatosSheet>();
-  const [aviso, setAviso] = useState<{ texto: string; deshacer?: string }>();
-  const temporizador = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [, empezar] = useTransition();
-
-  const avisar = (texto: string, deshacer?: string) => {
-    clearTimeout(temporizador.current);
-    setAviso({ texto, deshacer });
-    temporizador.current = setTimeout(
-      () => setAviso(undefined),
-      DURACION_AVISO,
-    );
-  };
 
   // Las cuentas y categorías se piden al abrir, así siempre están al día y
   // ninguna pantalla paga el costo de traerlas si no se usa el "+".
@@ -57,7 +44,7 @@ export function BotonAgregar() {
 
   const alGuardar = ({ id, tipo }: Guardado) => {
     setAbierto(false);
-    avisar(LISTO[tipo], id);
+    avisar(LISTO[tipo], () => deshacer(id));
   };
 
   const deshacer = (id: string) =>
@@ -101,28 +88,7 @@ export function BotonAgregar() {
         </SheetContent>
       </Sheet>
 
-      {/* Aviso de guardado, arriba de la barra. role=status: lo lee el lector de pantalla sin interrumpir. */}
-      <div
-        role="status"
-        className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+6rem)] z-40 mx-auto flex max-w-md justify-center px-5"
-      >
-        {aviso && (
-          <div className="pointer-events-auto flex w-full items-center gap-3 rounded-lg border border-borde-fuerte bg-superficie-elevada py-2 pr-2 pl-4 shadow-lg motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2">
-            <Check aria-hidden className="size-5 shrink-0 text-marca" />
-            <p className="flex-1">{aviso.texto}</p>
-            {aviso.deshacer && (
-              <Button
-                variant="ghost"
-                className="h-11 text-marca"
-                onClick={() => deshacer(aviso.deshacer!)}
-              >
-                <Undo2 aria-hidden />
-                Deshacer
-              </Button>
-            )}
-          </div>
-        )}
-      </div>
+      <Avisos />
     </>
   );
 }
