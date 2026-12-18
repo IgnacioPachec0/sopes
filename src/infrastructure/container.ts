@@ -70,5 +70,6 @@ export async function crearContainer() {
     borrarMovimiento: (id: string) => movimientos.borrar(id),
     prepararCarga: prepararCarga({ cuentas, categorias, cotizaciones }),
     calcularPatrimonio: calcularPatrimonio({ cuentas, cotizaciones }),
+    ultimaMep: () => cotizaciones.ultimaMep(),
   };
 }

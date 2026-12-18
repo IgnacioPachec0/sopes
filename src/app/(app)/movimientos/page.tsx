@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { BarraMoneda } from "@/app/(app)/barra-moneda";
 import { Suspense } from "react";
 import { EsqueletoMovimientos } from "@/components/movimientos/esqueleto-movimientos";
 import { Pantalla } from "@/components/pantalla";
@@ -10,7 +11,7 @@ export default function MovimientosPage({
   searchParams,
 }: PageProps<"/movimientos">) {
   return (
-    <Pantalla titulo="Movimientos">
+    <Pantalla titulo="Movimientos" accesorio={<BarraMoneda />}>
       <Suspense fallback={<EsqueletoMovimientos />}>
         <MovimientosDelMes mesPedido={searchParams.then((p) => p.mes)} />
       </Suspense>

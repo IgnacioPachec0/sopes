@@ -14,7 +14,13 @@ const conRespuesta = (respuesta: () => Response) =>
 contratoCotizaciones("en memoria", (mep) => new CotizacionesEnMemoria(mep));
 
 contratoCotizaciones("Supabase", (mep) =>
-  conRespuesta(() => Response.json(mep === undefined ? [] : [{ venta: mep }])),
+  conRespuesta(() =>
+    Response.json(
+      mep === undefined
+        ? []
+        : [{ venta: mep, fecha_hora: "2026-12-18T18:30:00+00:00" }],
+    ),
+  ),
 );
 
 it("un error de la base no pasa por falta de cotización", async () => {
@@ -22,4 +28,15 @@ it("un error de la base no pasa por falta de cotización", async () => {
     Response.json({ message: "sin permiso" }, { status: 403 }),
   );
   await expect(proveedor.obtenerMep()).rejects.toThrow("sin permiso");
+});
+
+it("dice de cuándo es el MEP", async () => {
+  const proveedor = conRespuesta(() =>
+    Response.json([
+      { venta: "1185.5", fecha_hora: "2026-12-18T18:30:00+00:00" },
+    ]),
+  );
+  const { venta, fechaHora } = await proveedor.ultimaMep();
+  expect(venta.toString()).toBe("1185.5");
+  expect(fechaHora.toISOString()).toBe("2026-12-18T18:30:00.000Z");
 });

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { BarraMoneda } from "@/app/(app)/barra-moneda";
 import { Suspense } from "react";
 import { salir } from "@/app/login/acciones";
 import { EsqueletoCuentas } from "@/components/cuentas/esqueleto-cuentas";
@@ -10,7 +11,7 @@ export const metadata: Metadata = { title: "Cuentas" };
 
 export default function CuentasPage() {
   return (
-    <Pantalla titulo="Cuentas">
+    <Pantalla titulo="Cuentas" accesorio={<BarraMoneda />}>
       <Suspense fallback={<EsqueletoCuentas />}>
         <ListaCuentas />
       </Suspense>

@@ -50,7 +50,7 @@ describe("aFilas", () => {
       monto: "−$ 48.320",
       equivalente: "USD 40,78",
     });
-    expect(Number(fila!.efectoUsd)).toBeCloseTo(-40.776, 2);
+    expect(Number(fila!.efecto)).toBeCloseTo(-40.776, 2);
     expect(fila!.busqueda).toContain("coto");
   });
 
@@ -80,7 +80,7 @@ describe("aFilas", () => {
       detalle: "Transferencia · Galicia",
       monto: "$ 500.000",
       equivalente: "USD 421,94",
-      efectoUsd: "0",
+      efecto: "0",
     });
   });
 
@@ -104,8 +104,31 @@ describe("aFilas", () => {
     );
     expect(fila).toMatchObject({ titulo: "Ingreso", monto: "+$ 100" });
     expect(fila!.equivalente).toBeUndefined();
-    expect(fila!.efectoUsd).toBeUndefined();
+    expect(fila!.efecto).toBeUndefined();
   });
+});
+
+it("el total del día puede ir en pesos", () => {
+  const [fila] = aFilas(
+    {
+      cuentas,
+      categorias,
+      movimientos: [
+        {
+          id: "4",
+          tipo: "gasto",
+          cuentaId: "u",
+          dinero: dinero(10, "USD"),
+          fecha: HOY,
+          nota: "",
+          cotizacionMep: new Decimal(1200),
+        },
+      ],
+    },
+    HOY,
+    "ARS",
+  );
+  expect(fila!.efecto).toBe("-12000");
 });
 
 describe("sinTildes", () => {

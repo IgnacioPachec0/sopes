@@ -1,19 +1,27 @@
 import type Decimal from "decimal.js";
-import type { Dinero } from "@/domain/dinero";
-import { aOtraMoneda } from "@/domain/patrimonio";
 import { formatearCorto } from "@/components/formato";
+import { MontoAnimado } from "@/components/monto-animado";
+import type { Dinero, Moneda } from "@/domain/dinero";
+import { aOtraMoneda } from "@/domain/patrimonio";
 
-/** La plata del día a día, toda junta en USD. */
+/** La plata del día a día, toda junta, en la moneda que eligió. */
 export function TotalLiquido({
   total,
   mep,
   cantidad,
+  moneda,
 }: {
+  /** En USD. */
   total?: Dinero;
   mep?: Decimal;
   cantidad: number;
+  moneda: Moneda;
 }) {
   const cuentas = `${cantidad} ${cantidad === 1 ? "cuenta" : "cuentas"}`;
+  const enPesos = total && mep && aOtraMoneda(total, mep);
+  const [principal, otra] =
+    moneda === "ARS" ? [enPesos, total] : [total, enPesos];
+
   return (
     <section
       aria-label="Total líquido"
@@ -22,12 +30,16 @@ export function TotalLiquido({
       <p className="tipo-caption font-semibold tracking-wide text-texto-terciario uppercase">
         Total líquido
       </p>
-      {total && mep ? (
+      {principal && otra ? (
         <>
-          <p className="mt-2 tipo-saldo">{formatearCorto(total)}</p>
+          <p className="mt-2 tipo-saldo">
+            <MontoAnimado
+              monto={principal.monto.toString()}
+              moneda={principal.moneda}
+            />
+          </p>
           <p className="mt-1 tipo-body-sm text-texto-terciario">
-            ≈ {formatearCorto(aOtraMoneda(total, mep), { redondo: true })} ·{" "}
-            {cuentas}
+            ≈ {formatearCorto(otra, { redondo: true })} · {cuentas}
           </p>
         </>
       ) : (
