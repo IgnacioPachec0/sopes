@@ -6,6 +6,7 @@ import { NombreRepetido } from "@/domain/puertos/repositorios";
 import type { Movimiento } from "@/domain/movimiento";
 import { CategoriasSupabase } from "@/infrastructure/supabase/categorias";
 import { AutenticacionSupabase } from "@/infrastructure/supabase/autenticacion";
+import { ConexionesBrokerSupabase } from "@/infrastructure/supabase/conexiones-broker";
 import { CotizacionesSupabase } from "@/infrastructure/supabase/cotizaciones";
 import { CuentasSupabase } from "@/infrastructure/supabase/cuentas";
 import { MovimientosSupabase } from "@/infrastructure/supabase/movimientos";
@@ -257,6 +258,25 @@ it("lee la última cotización MEP", async () => {
     .throwOnError();
   const mep = await new CotizacionesSupabase(ana).obtenerMep();
   expect(mep.toString()).toBe("1700.1234");
+});
+
+it("guarda las claves de un broker sin poder volver a leerlas", async () => {
+  const conexiones = new ConexionesBrokerSupabase(ana);
+  await conexiones.guardar("ppi", { apiKey: "a", apiSecret: "b" });
+  await conexiones.guardar("ppi", { apiKey: "c", apiSecret: "d" });
+  expect(await conexiones.listar()).toEqual([
+    { broker: "ppi", estado: "activa", conectadaEn: expect.any(String) },
+  ]);
+  expect(await new ConexionesBrokerSupabase(beto).listar()).toEqual([]);
+
+  // Ni la tabla ni Vault devuelven la clave a la sesión.
+  const referencia = await ana.from("credenciales_broker").select("secreto_id");
+  expect(referencia.error?.code).toBe("42501");
+  const vault = await ana.schema("vault").from("decrypted_secrets").select();
+  expect(vault.data ?? []).toEqual([]);
+
+  await conexiones.desconectar("ppi");
+  expect(await conexiones.listar()).toEqual([]);
 });
 
 it("el registro público está cerrado", async () => {

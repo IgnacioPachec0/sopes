@@ -14,6 +14,12 @@ import { definirPresupuestos } from "@/application/presupuestos";
 import { registrarCarga } from "@/application/registrar-carga";
 import { registrarMovimiento } from "@/application/registrar-movimiento";
 import { sincronizarMovimientos } from "@/application/sincronizar-movimientos";
+import {
+  CredencialesRechazadas,
+  conectarBroker,
+} from "@/application/conectar-broker";
+import type { Credenciales, FabricaBroker } from "@/domain/puertos/broker";
+import { RegistroBrokers } from "@/infrastructure/brokers/registro";
 import { dinero } from "@/domain/dinero";
 import type { DatosMovimiento } from "@/domain/movimiento";
 import { CotizacionNoDisponible } from "@/domain/puertos/cotizaciones";
@@ -777,5 +783,78 @@ describe("sincronizarMovimientos", () => {
     });
     expect(cantidad).toBe(1);
     expect(llamadas).toEqual([["en-memoria", ["2"]]]);
+  });
+});
+
+describe("conectarBroker", () => {
+  const preparar = (valida: boolean | Error) => {
+    const guardadas: [string, Credenciales][] = [];
+    const recibidas: Credenciales[] = [];
+    const fabrica: FabricaBroker = {
+      id: "en-memoria",
+      nombre: "En memoria",
+      campos: [
+        { clave: "publica", etiqueta: "Clave pública" },
+        { clave: "privada", etiqueta: "Clave privada" },
+      ],
+      crear: (credenciales) => {
+        recibidas.push(credenciales);
+        const broker = new BrokerEnMemoria();
+        broker.validarCredenciales = async () => {
+          if (valida instanceof Error) throw valida;
+          return valida;
+        };
+        return broker;
+      },
+    };
+    const conectar = conectarBroker({
+      brokers: new RegistroBrokers([fabrica]),
+      conexiones: {
+        listar: async () => [],
+        guardar: async (id, c) => void guardadas.push([id, c]),
+        desconectar: async () => {},
+      },
+    });
+    return { conectar, guardadas, recibidas };
+  };
+
+  it("valida con el broker y guarda solo los campos pedidos, sin espacios", async () => {
+    const { conectar, guardadas, recibidas } = preparar(true);
+    await conectar("en-memoria", {
+      publica: " abc ",
+      privada: "xyz\n",
+      otra: "no va",
+    });
+    const limpias = { publica: "abc", privada: "xyz" };
+    expect(recibidas).toEqual([limpias]);
+    expect(guardadas).toEqual([["en-memoria", limpias]]);
+  });
+
+  it("no guarda claves que el broker rechaza", async () => {
+    const { conectar, guardadas } = preparar(false);
+    await expect(
+      conectar("en-memoria", { publica: "a", privada: "b" }),
+    ).rejects.toBeInstanceOf(CredencialesRechazadas);
+    expect(guardadas).toEqual([]);
+  });
+
+  it("no guarda si el broker no contesta", async () => {
+    const { conectar, guardadas } = preparar(new Error("sin red"));
+    await expect(
+      conectar("en-memoria", { publica: "a", privada: "b" }),
+    ).rejects.toThrow("sin red");
+    expect(guardadas).toEqual([]);
+  });
+
+  it("pide el campo que falta por su nombre", async () => {
+    const { conectar } = preparar(true);
+    await expect(conectar("en-memoria", { publica: "a" })).rejects.toThrow(
+      "Clave privada",
+    );
+  });
+
+  it("rechaza un broker que no existe", async () => {
+    const { conectar } = preparar(true);
+    await expect(conectar("otro", {})).rejects.toBeInstanceOf(RangeError);
   });
 });
