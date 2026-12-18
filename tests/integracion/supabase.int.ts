@@ -1,3 +1,4 @@
+import Decimal from "decimal.js";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { dinero } from "@/domain/dinero";
@@ -7,6 +8,7 @@ import { AutenticacionSupabase } from "@/infrastructure/supabase/autenticacion";
 import { CotizacionesSupabase } from "@/infrastructure/supabase/cotizaciones";
 import { CuentasSupabase } from "@/infrastructure/supabase/cuentas";
 import { MovimientosSupabase } from "@/infrastructure/supabase/movimientos";
+import { PresupuestosSupabase } from "@/infrastructure/supabase/presupuestos";
 
 const { API_URL, PUBLISHABLE_KEY, SECRET_KEY } = process.env as Record<
   string,
@@ -145,6 +147,39 @@ it("cada usuario lee solo sus categorías, ordenadas", async () => {
   ]);
   const idsDeAna = new Set(deAna.map((c) => c.id));
   expect(deBeto.some((c) => idsDeAna.has(c.id))).toBe(false);
+});
+
+it("fija, reemplaza y quita presupuestos, cada uno los suyos", async () => {
+  const [super_, delivery] = await new CategoriasSupabase(ana).listar();
+  const deAna = new PresupuestosSupabase(ana);
+  const tope = (categoriaId: string, mes: string, monto: string) => ({
+    categoriaId,
+    mes,
+    montoUsd: new Decimal(monto),
+  });
+
+  await deAna.fijar(tope(super_!.id, "2026-11", "300"));
+  await deAna.fijar(tope(super_!.id, "2026-12", "400.5"));
+  await deAna.fijar(tope(super_!.id, "2026-12", "410.25")); // reemplaza
+  await deAna.fijar(tope(delivery!.id, "2027-01", "80"));
+
+  const hastaDiciembre = await deAna.listarHasta("2026-12");
+  expect(
+    hastaDiciembre.map((p) => `${p.mes} ${p.montoUsd.toString()}`).sort(),
+  ).toEqual(["2026-11 300", "2026-12 410.25"]);
+
+  // Beto no los ve ni puede ponerle un tope a una categoría de Ana.
+  const deBeto = new PresupuestosSupabase(beto);
+  expect(await deBeto.listarHasta("2027-12")).toEqual([]);
+  await expect(
+    deBeto.fijar(tope(super_!.id, "2026-12", "1")),
+  ).rejects.toThrow();
+
+  await deAna.quitar(super_!.id);
+  await deAna.quitar(super_!.id); // otra vez: no falla
+  expect(await deAna.listarHasta("2027-12")).toEqual([
+    tope(delivery!.id, "2027-01", "80"),
+  ]);
 });
 
 it("lee la última cotización MEP", async () => {

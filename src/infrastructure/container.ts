@@ -5,6 +5,7 @@ import { listarCuentas } from "@/application/listar-cuentas";
 import { listarMovimientos } from "@/application/listar-movimientos";
 import { prepararCarga } from "@/application/preparar-carga";
 import { prepararInicio } from "@/application/preparar-inicio";
+import { definirPresupuestos } from "@/application/presupuestos";
 import { registrarCarga } from "@/application/registrar-carga";
 import { registrarMovimiento } from "@/application/registrar-movimiento";
 import { entorno } from "@/config/env";
@@ -20,6 +21,7 @@ import { CategoriasSupabase } from "@/infrastructure/supabase/categorias";
 import { CotizacionesSupabase } from "@/infrastructure/supabase/cotizaciones";
 import { CuentasSupabase } from "@/infrastructure/supabase/cuentas";
 import { MovimientosSupabase } from "@/infrastructure/supabase/movimientos";
+import { PresupuestosSupabase } from "@/infrastructure/supabase/presupuestos";
 
 const generarId = () => crypto.randomUUID();
 
@@ -38,6 +40,7 @@ export async function crearContainer() {
   const movimientos = new MovimientosSupabase(cliente);
   const cotizaciones = new CotizacionesSupabase(cliente);
   const categorias = new CategoriasSupabase(cliente);
+  const presupuestos = new PresupuestosSupabase(cliente);
   const autenticacion = new AutenticacionSupabase(cliente, clienteAdmin());
   const registrar = registrarMovimiento({
     movimientos,
@@ -74,8 +77,10 @@ export async function crearContainer() {
       cuentas,
       categorias,
       movimientos,
+      presupuestos,
       cotizaciones,
     }),
+    definirPresupuestos: definirPresupuestos({ presupuestos }),
     calcularPatrimonio: calcularPatrimonio({ cuentas, cotizaciones }),
     ultimaMep: () => cotizaciones.ultimaMep(),
   };

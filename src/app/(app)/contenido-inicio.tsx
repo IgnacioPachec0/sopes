@@ -1,7 +1,12 @@
+import type Decimal from "decimal.js";
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { BarraComposicion } from "@/components/inicio/barra-composicion";
 import { GraficoPatrimonio } from "@/components/inicio/grafico-patrimonio";
+import {
+  type FilaPresupuesto,
+  Presupuestos,
+} from "@/components/inicio/presupuestos";
 import { PrimerUso } from "@/components/inicio/primer-uso";
 import { UltimosMovimientos } from "@/components/inicio/ultimos-movimientos";
 import { BlurFade } from "@/components/magic-ui/blur-fade";
@@ -17,6 +22,7 @@ import {
 import { resumenDelMes } from "@/domain/evolucion";
 import { fechaEnArgentina, nombreDelMes } from "@/domain/fecha";
 import { aOtraMoneda } from "@/domain/patrimonio";
+import { escribirMonto } from "@/domain/dinero";
 import { crearContainer } from "@/infrastructure/container";
 import { leerMoneda } from "./preferencias";
 
@@ -65,6 +71,43 @@ export async function ContenidoInicio() {
     moneda,
   );
   const esteMes = hoy.slice(0, 7);
+
+  // Los topes viven en USD; en pesos se muestran al MEP de hoy.
+  const enLaMoneda = (usd: Decimal) =>
+    moneda === "ARS" && mep ? usd.times(mep) : usd;
+  const monedaTopes: Moneda = moneda === "ARS" && mep ? "ARS" : "USD";
+  const nombreDe = new Map(datos.categorias.map((c) => [c.id, c.nombre]));
+  const filasPresupuesto: FilaPresupuesto[] = datos.presupuestos.map((p) => ({
+    categoriaId: p.categoriaId,
+    nombre: nombreDe.get(p.categoriaId) ?? "Categoría",
+    gastado: redondo(dinero(enLaMoneda(p.gastado), monedaTopes)),
+    tope: escribirMonto(enLaMoneda(p.tope).toDecimalPlaces(0)),
+    proporcion: p.proporcion.toNumber(),
+    estado: p.estado,
+    exceso:
+      p.estado === "excedido"
+        ? redondo(dinero(enLaMoneda(p.gastado.minus(p.tope)), monedaTopes))
+        : undefined,
+  }));
+  const topeDe = new Map(
+    datos.presupuestos.map((p) => [p.categoriaId, p.tope]),
+  );
+  const mesPasado = (id: string) =>
+    datos.gastadoMesPasado.get(id)?.toDecimalPlaces(0).toNumber();
+  // Primero las que tienen tope, después donde más se gastó.
+  const categoriasEditables = datos.categorias
+    .map((c) => ({
+      id: c.id,
+      nombre: c.nombre,
+      tope: topeDe.has(c.id) ? escribirMonto(topeDe.get(c.id)!) : "",
+      mesPasado: mesPasado(c.id),
+    }))
+    .sort(
+      (a, b) =>
+        Number(Boolean(b.tope)) - Number(Boolean(a.tope)) ||
+        (b.mesPasado ?? 0) - (a.mesPasado ?? 0),
+    );
+  const masGastada = categoriasEditables.find((c) => (c.mesPasado ?? 0) > 0);
 
   return (
     <MovimientoSuave>
@@ -139,6 +182,21 @@ export async function ContenidoInicio() {
       </BlurFade>
 
       <BlurFade delay={ESCALON * 2}>
+        <Presupuestos
+          filas={filasPresupuesto}
+          categorias={categoriasEditables}
+          sugerencia={
+            masGastada
+              ? {
+                  nombre: masGastada.nombre,
+                  gastado: redondo(dinero(masGastada.mesPasado!, "USD")),
+                }
+              : undefined
+          }
+        />
+      </BlurFade>
+
+      <BlurFade delay={ESCALON * 3}>
         <section aria-labelledby="ultimos" className="mt-6">
           <div className="mb-3 flex items-center justify-between">
             <h2 id="ultimos" className="font-heading text-lg font-extrabold">

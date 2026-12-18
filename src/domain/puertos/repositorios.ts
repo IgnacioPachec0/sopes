@@ -1,6 +1,7 @@
 import type { Categoria } from "@/domain/categoria";
 import type { Cuenta } from "@/domain/cuenta";
 import type { Movimiento } from "@/domain/movimiento";
+import type { Presupuesto } from "@/domain/presupuesto";
 import type { MovimientoBroker, RangoFechas } from "@/domain/puertos/broker";
 
 // Los repositorios ya están limitados al usuario de la sesión.
@@ -41,4 +42,13 @@ export interface RepositorioMovimientosBroker {
     brokerId: string,
     movimientos: MovimientoBroker[],
   ): Promise<void>;
+}
+
+export interface RepositorioPresupuestos {
+  /** Todos los fijados hasta `mes` (YYYY-MM) inclusive. */
+  listarHasta(mes: string): Promise<Presupuesto[]>;
+  /** Crea o reemplaza el tope de esa categoría para ese mes. */
+  fijar(presupuesto: Presupuesto): Promise<void>;
+  /** Deja la categoría sin tope. No falla si no tenía. */
+  quitar(categoriaId: string): Promise<void>;
 }
