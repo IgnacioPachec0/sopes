@@ -183,7 +183,8 @@ export function ListaMovimientos({
   );
 }
 
-function Fila({
+/** Una fila de movimiento; también la usa el Inicio. */
+export function Fila({
   fila,
   alTocar,
 }: {

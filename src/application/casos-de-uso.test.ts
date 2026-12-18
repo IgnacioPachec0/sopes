@@ -6,6 +6,7 @@ import { pedirCodigo, verificarCodigo } from "@/application/ingreso";
 import { listarCuentas } from "@/application/listar-cuentas";
 import { listarMovimientos } from "@/application/listar-movimientos";
 import { prepararCarga } from "@/application/preparar-carga";
+import { prepararInicio } from "@/application/preparar-inicio";
 import { registrarCarga } from "@/application/registrar-carga";
 import { registrarMovimiento } from "@/application/registrar-movimiento";
 import { sincronizarMovimientos } from "@/application/sincronizar-movimientos";
@@ -129,6 +130,64 @@ describe("listarMovimientos", () => {
       cotizaciones: new CotizacionesEnMemoria(),
     });
     expect((await listar("2026-12")).mep).toBeUndefined();
+  });
+});
+
+describe("prepararInicio", () => {
+  const caja = {
+    id: "c",
+    nombre: "Caja",
+    tipo: "efectivo" as const,
+    saldo: dinero(2000, "ARS"),
+  };
+  const ppi = {
+    id: "b",
+    nombre: "PPI",
+    tipo: "inversion" as const,
+    saldo: dinero(3, "USD"),
+  };
+
+  it("separa líquido e invertido y arma 6 meses terminando en este", async () => {
+    const movimientos = new MovimientosEnMemoria();
+    await movimientos.guardar({
+      id: "m",
+      tipo: "ingreso",
+      cuentaId: "c",
+      dinero: dinero(1000, "ARS"),
+      fecha: "2026-12-02",
+      nota: "",
+    });
+    const inicio = await prepararInicio({
+      cuentas: new CuentasEnMemoria([caja, ppi]),
+      categorias: new CategoriasEnMemoria(),
+      movimientos,
+      cotizaciones: new CotizacionesEnMemoria("1000"),
+    })("2026-12-18");
+    expect(inicio.patrimonio?.total).toEqual(dinero(5, "USD"));
+    expect(inicio.patrimonio?.liquido).toEqual(dinero(2, "USD"));
+    expect(inicio.patrimonio?.invertido).toEqual(dinero(3, "USD"));
+    const evolucion = inicio.patrimonio!.evolucion;
+    expect(evolucion.map((p) => p.mes)).toEqual([
+      "2026-07",
+      "2026-08",
+      "2026-09",
+      "2026-10",
+      "2026-11",
+      "2026-12",
+    ]);
+    expect(evolucion.at(-2)?.total).toEqual(dinero(4, "USD"));
+    expect(inicio.movimientosDelMes).toHaveLength(1);
+  });
+
+  it("sin cotización devuelve las cuentas, sin patrimonio", async () => {
+    const inicio = await prepararInicio({
+      cuentas: new CuentasEnMemoria([caja]),
+      categorias: new CategoriasEnMemoria(),
+      movimientos: new MovimientosEnMemoria(),
+      cotizaciones: new CotizacionesEnMemoria(),
+    })("2026-12-18");
+    expect(inicio.cuentas).toHaveLength(1);
+    expect(inicio.patrimonio).toBeUndefined();
   });
 });
 
