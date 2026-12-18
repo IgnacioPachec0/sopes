@@ -350,6 +350,10 @@ it("el worker lee las claves, guarda la foto sin duplicar y marca las rechazadas
   ]);
   expect(cartera?.actualizadaEn).toEqual(expect.any(String));
   expect(await new CarterasSupabase(ana).listar()).toEqual([]);
+  const [fotoDelDia] = await new CarterasSupabase(beto).fotos("2000-01-01");
+  expect(fotoDelDia?.broker).toBe("ppi");
+  expect(fotoDelDia?.montos.length).toBeGreaterThan(0);
+  expect(await new CarterasSupabase(ana).fotos("2000-01-01")).toEqual([]);
 
   // La sesión de un usuario no puede pedir las claves de todos.
   const ajenas = await ana.rpc("credenciales_para_sincronizar");
