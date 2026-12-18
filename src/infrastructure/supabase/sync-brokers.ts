@@ -80,6 +80,7 @@ export class SyncBrokersSupabase implements RepositorioSyncBrokers {
         posiciones: posiciones.map((p) => ({
           ticker: p.ticker,
           descripcion: p.descripcion,
+          clase: p.clase ?? "",
           cantidad: p.cantidad.toString(),
           moneda: p.valuacion.moneda,
           precio: p.precio.monto.toString(),

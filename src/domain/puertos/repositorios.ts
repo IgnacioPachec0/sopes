@@ -1,3 +1,4 @@
+import type { Cartera } from "@/domain/cartera";
 import type { Categoria } from "@/domain/categoria";
 import type { Cuenta } from "@/domain/cuenta";
 import type { Movimiento } from "@/domain/movimiento";
@@ -42,6 +43,11 @@ export interface RepositorioMovimientos extends EscritorMovimientos {
   listar(rango: RangoFechas): Promise<Movimiento[]>;
   /** El movimiento con ese id, o undefined si no existe (o no es tuyo). */
   buscar(id: string): Promise<Movimiento | undefined>;
+}
+
+export interface LectorCarteras {
+  /** Lo último sincronizado de cada broker del usuario, por broker. */
+  listar(): Promise<Cartera[]>;
 }
 
 /** Lo que se trae de un broker en una sincronización. */
