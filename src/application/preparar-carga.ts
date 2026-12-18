@@ -38,6 +38,14 @@ export function prepararCarga(deps: {
         throw error;
       }),
     ]);
-    return { cuentas, categorias, plantillas, mep };
+    // Las archivadas no se ofrecen para cargar, ni sus atajos.
+    const activas = cuentas.filter((c) => !c.archivada);
+    const ids = new Set(activas.map((c) => c.id));
+    return {
+      cuentas: activas,
+      categorias,
+      plantillas: plantillas.filter((p) => ids.has(p.cuentaId)),
+      mep,
+    };
   };
 }

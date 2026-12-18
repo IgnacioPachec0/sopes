@@ -136,6 +136,27 @@ it("guarda y lee cuentas y movimientos sin perder precisión", async () => {
   ]);
 });
 
+it("archiva y desarchiva una cuenta sin perder su saldo", async () => {
+  const cuentas = new CuentasSupabase(ana);
+  const id = crypto.randomUUID();
+  await cuentas.crear({
+    id,
+    nombre: "Para archivar",
+    tipo: "billetera",
+    saldo: dinero(0, "ARS"),
+  });
+  const buscar = async () => (await cuentas.listar()).find((c) => c.id === id);
+  await cuentas.archivar(id, true);
+  expect((await buscar())?.archivada).toBe(true);
+  await cuentas.archivar(id, false);
+  expect(await buscar()).toEqual({
+    id,
+    nombre: "Para archivar",
+    tipo: "billetera",
+    saldo: dinero("0", "ARS"),
+  });
+});
+
 it("cada usuario lee solo sus categorías, ordenadas", async () => {
   const deAna = await new CategoriasSupabase(ana).listar();
   const deBeto = await new CategoriasSupabase(beto).listar();

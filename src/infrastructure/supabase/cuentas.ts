@@ -11,6 +11,7 @@ const filas = z.array(
     tipo: z.enum(["efectivo", "banco", "billetera", "inversion"]),
     moneda: z.enum(["ARS", "USD"]),
     saldo: z.string(),
+    archivada_en: z.string().nullable(),
   }),
 );
 
@@ -21,13 +22,16 @@ export class CuentasSupabase implements RepositorioCuentas {
   async listar(): Promise<Cuenta[]> {
     const { data } = await this.cliente
       .from("cuentas_con_saldo")
-      .select("id, nombre, tipo, moneda, saldo::text")
+      .select("id, nombre, tipo, moneda, saldo::text, archivada_en")
       .order("nombre")
       .throwOnError();
-    return filas.parse(data).map(({ moneda, saldo, ...cuenta }) => ({
-      ...cuenta,
-      saldo: dinero(saldo, moneda),
-    }));
+    return filas
+      .parse(data)
+      .map(({ moneda, saldo, archivada_en, ...cuenta }) => ({
+        ...cuenta,
+        saldo: dinero(saldo, moneda),
+        ...(archivada_en ? { archivada: true } : {}),
+      }));
   }
 
   async crear({ id, nombre, tipo, saldo }: Cuenta): Promise<void> {
@@ -40,6 +44,14 @@ export class CuentasSupabase implements RepositorioCuentas {
         moneda: saldo.moneda,
         saldo_inicial: saldo.monto.toFixed(2),
       })
+      .throwOnError();
+  }
+
+  async archivar(id: string, archivada: boolean): Promise<void> {
+    await this.cliente
+      .from("cuentas")
+      .update({ archivada_en: archivada ? new Date().toISOString() : null })
+      .eq("id", id)
       .throwOnError();
   }
 }

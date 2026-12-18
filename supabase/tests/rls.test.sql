@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(40);
+select plan(42);
 
 -- Dos usuarios, cada uno con una cuenta.
 insert into auth.users (id, email) values
@@ -54,6 +54,8 @@ select is((select count(*) from public.plantillas), 0::bigint, 'Ana no ve planti
 select is((select count(*) from public.cuentas_con_saldo), 2::bigint, 'la vista de saldos respeta RLS');
 
 select is_empty($$ update public.cuentas set nombre = 'x' where id = '00000000-0000-0000-0000-0000000000b1' returning 1 $$, 'Ana no edita cuentas de Beto');
+select is_empty($$ update public.cuentas set archivada_en = now() where id = '00000000-0000-0000-0000-0000000000b1' returning 1 $$, 'Ana no archiva cuentas de Beto');
+select isnt_empty($$ update public.cuentas set archivada_en = now() where id = '00000000-0000-0000-0000-0000000000a2' returning 1 $$, 'Ana archiva una cuenta suya');
 select is_empty($$ delete from public.movimientos where id = '00000000-0000-0000-0000-0000000000b2' returning 1 $$, 'Ana no borra movimientos de Beto');
 select is_empty($$ update public.profiles set nombre = 'x' where id = '00000000-0000-0000-0000-00000000000b' returning id $$, 'Ana no edita el perfil de Beto');
 select throws_ok($$ insert into public.cuentas (usuario_id, nombre, tipo, moneda) values ('00000000-0000-0000-0000-00000000000b', 'x', 'banco', 'ARS') $$, '42501', null, 'Ana no crea cuentas a nombre de Beto');

@@ -7,6 +7,8 @@ export interface Cuenta {
   nombre: string;
   tipo: TipoCuenta;
   saldo: Dinero;
+  /** Archivada: no se le cargan movimientos, pero su historia queda. */
+  archivada?: boolean;
 }
 
 /** Una cuenta nueva: su saldo es el inicial, todavía sin movimientos. */
@@ -40,4 +42,12 @@ export function agruparCuentas(
   for (const cuenta of cuentas)
     grupos[GRUPO_POR_TIPO[cuenta.tipo]].push(cuenta);
   return grupos;
+}
+
+/**
+ * Solo se archiva una cuenta en cero: si no, esa plata desaparecería del
+ * patrimonio. Lo que quede se transfiere antes a otra cuenta.
+ */
+export function puedeArchivarse(cuenta: Cuenta): boolean {
+  return cuenta.saldo.monto.isZero();
 }

@@ -1,6 +1,7 @@
 import type Decimal from "decimal.js";
-import type { Cuenta, TipoCuenta } from "@/domain/cuenta";
+import { type Cuenta, puedeArchivarse, type TipoCuenta } from "@/domain/cuenta";
 import { aOtraMoneda } from "@/domain/patrimonio";
+import { OpcionesCuenta } from "@/components/cuentas/opciones-cuenta";
 import { formatearCorto } from "@/components/formato";
 import { cn } from "@/lib/utils";
 
@@ -32,48 +33,65 @@ function iniciales(nombre: string): string {
 
 /** Una cuenta: iniciales, tipo, saldo y su equivalente en la otra moneda. */
 export function FilaCuenta({ cuenta, mep }: { cuenta: Cuenta; mep?: Decimal }) {
-  const { nombre, tipo, saldo } = cuenta;
+  const { id, nombre, tipo, saldo, archivada = false } = cuenta;
   const negativo = saldo.monto.isNegative() && !saldo.monto.isZero();
 
   return (
-    <li className="flex items-center gap-3 rounded-card border border-borde bg-superficie p-4">
-      <span
-        aria-hidden
-        className={cn(
-          "flex size-[33px] shrink-0 items-center justify-center rounded-full text-xs font-extrabold",
-          COLOR[tipo],
-        )}
+    <li>
+      <OpcionesCuenta
+        cuenta={{
+          id,
+          nombre,
+          saldo: formatearCorto(saldo),
+          enCero: puedeArchivarse(cuenta),
+          archivada,
+        }}
       >
-        {iniciales(nombre)}
-      </span>
-      <div className="min-w-0 flex-1">
-        <p className="truncate font-semibold">{nombre}</p>
-        <p className="truncate tipo-caption text-texto-terciario">
-          {TIPO[tipo]} · {MONEDA[saldo.moneda]}
-        </p>
-      </div>
-      <div className="text-right">
-        <p
+        <div
           className={cn(
-            "font-semibold whitespace-nowrap tabular-nums",
-            negativo && "text-[#f87171]",
+            "flex items-center gap-3 rounded-card border border-borde bg-superficie p-4",
+            archivada && "opacity-60",
           )}
         >
-          {formatearCorto(saldo)}
-        </p>
-        <p
-          className={cn(
-            "tipo-caption whitespace-nowrap tabular-nums",
-            negativo ? "text-[#fca5a5]" : "text-texto-terciario",
-          )}
-        >
-          {negativo
-            ? "Saldo negativo"
-            : mep
-              ? formatearCorto(aOtraMoneda(saldo, mep), { redondo: true })
-              : null}
-        </p>
-      </div>
+          <span
+            aria-hidden
+            className={cn(
+              "flex size-[33px] shrink-0 items-center justify-center rounded-full text-xs font-extrabold",
+              COLOR[tipo],
+            )}
+          >
+            {iniciales(nombre)}
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-semibold">{nombre}</p>
+            <p className="truncate tipo-caption text-texto-terciario">
+              {TIPO[tipo]} · {MONEDA[saldo.moneda]}
+            </p>
+          </div>
+          <div className="text-right">
+            <p
+              className={cn(
+                "font-semibold whitespace-nowrap tabular-nums",
+                negativo && "text-[#f87171]",
+              )}
+            >
+              {formatearCorto(saldo)}
+            </p>
+            <p
+              className={cn(
+                "tipo-caption whitespace-nowrap tabular-nums",
+                negativo ? "text-[#fca5a5]" : "text-texto-terciario",
+              )}
+            >
+              {negativo
+                ? "Saldo negativo"
+                : mep
+                  ? formatearCorto(aOtraMoneda(saldo, mep), { redondo: true })
+                  : null}
+            </p>
+          </div>
+        </div>
+      </OpcionesCuenta>
     </li>
   );
 }
