@@ -1,6 +1,7 @@
 import { calcularPatrimonio } from "@/application/calcular-patrimonio";
 import { crearCuenta } from "@/application/crear-cuenta";
 import { pedirCodigo, verificarCodigo } from "@/application/ingreso";
+import { listarCuentas } from "@/application/listar-cuentas";
 import { registrarMovimiento } from "@/application/registrar-movimiento";
 import { entorno } from "@/config/env";
 import type { BrokerAdapter } from "@/domain/puertos/broker";
@@ -44,6 +45,7 @@ export async function crearContainer() {
     verificarCodigo: verificarCodigo(ingreso),
     cerrarSesion: () => autenticacion.cerrarSesion(),
     crearCuenta: crearCuenta({ cuentas, generarId }),
+    listarCuentas: listarCuentas({ cuentas }),
     registrarMovimiento: registrarMovimiento({
       movimientos,
       cotizaciones,

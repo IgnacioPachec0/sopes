@@ -19,3 +19,25 @@ export function crearCuenta(datos: Cuenta): Cuenta {
   }
   return { ...datos, nombre };
 }
+
+export type GrupoCuentas = "liquidez" | "broker";
+
+const GRUPO_POR_TIPO: Record<TipoCuenta, GrupoCuentas> = {
+  efectivo: "liquidez",
+  banco: "liquidez",
+  billetera: "liquidez",
+  inversion: "broker",
+};
+
+/**
+ * Separa la plata del día a día (efectivo, bancos, billeteras) de la que está
+ * en el broker. Cada grupo conserva el orden en que llegaron las cuentas.
+ */
+export function agruparCuentas(
+  cuentas: Cuenta[],
+): Record<GrupoCuentas, Cuenta[]> {
+  const grupos: Record<GrupoCuentas, Cuenta[]> = { liquidez: [], broker: [] };
+  for (const cuenta of cuentas)
+    grupos[GRUPO_POR_TIPO[cuenta.tipo]].push(cuenta);
+  return grupos;
+}
