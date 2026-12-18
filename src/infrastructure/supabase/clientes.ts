@@ -5,8 +5,10 @@ import { entorno } from "@/config/env";
 
 /** Actúa como el usuario de la sesión: RLS aplica. Uno por pedido. */
 export async function clienteDeSesion(): Promise<SupabaseClient> {
-  const { NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY } = entorno();
+  // Primero las cookies: así Next.js sabe que esto es por pedido y no lo
+  // ejecuta en el build, donde no hay variables de entorno (12-factor).
   const galletas = await cookies();
+  const { NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY } = entorno();
   return createServerClient(
     NEXT_PUBLIC_SUPABASE_URL,
     NEXT_PUBLIC_SUPABASE_ANON_KEY,
