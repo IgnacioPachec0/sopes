@@ -7,8 +7,6 @@ const RANGO = { desde: "2026-12-01", hasta: "2026-12-31" };
 
 contratoBroker("en memoria", () => new BrokerEnMemoria(), RANGO);
 
-describe.todo("contrato BrokerAdapter: PPI");
-
 describe("RegistroBrokers", () => {
   it("encuentra un broker por id", () => {
     const broker = new BrokerEnMemoria();

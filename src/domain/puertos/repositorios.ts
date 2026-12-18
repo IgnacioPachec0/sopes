@@ -3,7 +3,11 @@ import type { Cuenta } from "@/domain/cuenta";
 import type { Movimiento } from "@/domain/movimiento";
 import type { Plantilla } from "@/domain/plantilla";
 import type { Presupuesto } from "@/domain/presupuesto";
-import type { MovimientoBroker, RangoFechas } from "@/domain/puertos/broker";
+import type {
+  Credenciales,
+  MovimientoBroker,
+  RangoFechas,
+} from "@/domain/puertos/broker";
 
 // Los repositorios ya están limitados al usuario de la sesión.
 
@@ -47,6 +51,25 @@ export interface RepositorioMovimientosBroker {
     brokerId: string,
     movimientos: MovimientoBroker[],
   ): Promise<void>;
+}
+
+export interface ConexionBroker {
+  broker: string;
+  /** "rechazada" si una sincronización vio que el broker ya no las acepta. */
+  estado: "activa" | "rechazada";
+  /** Instante ISO. */
+  conectadaEn: string;
+}
+
+export interface RepositorioConexionesBroker {
+  listar(): Promise<ConexionBroker[]>;
+  /**
+   * Guarda las claves cifradas, o las reemplaza si ya estaban. No hay forma
+   * de volver a leerlas desde la app: solo las descifran los workers.
+   */
+  guardar(broker: string, credenciales: Credenciales): Promise<void>;
+  /** Borra la conexión y sus claves. No falla si no estaba. */
+  desconectar(broker: string): Promise<void>;
 }
 
 export interface RepositorioPresupuestos {

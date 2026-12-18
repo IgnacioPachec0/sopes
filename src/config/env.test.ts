@@ -10,7 +10,14 @@ const base = {
 
 describe("leerEntorno", () => {
   it("acepta Supabase sin PPI", () => {
-    expect(leerEntorno({ ...base, PPI_PUBLIC_KEY: "" }).ppi).toBeUndefined();
+    expect(leerEntorno({ ...base, PPI_API_BASE_URL: "" }).ppi).toBeUndefined();
+  });
+
+  it("acepta la URL de PPI", () => {
+    expect(
+      leerEntorno({ ...base, PPI_API_BASE_URL: "https://ppi.example.test" })
+        .ppi,
+    ).toEqual({ PPI_API_BASE_URL: "https://ppi.example.test" });
   });
 
   it("nombra lo que falta, incluidas las vacías", () => {
@@ -19,9 +26,9 @@ describe("leerEntorno", () => {
     ).toThrow("SUPABASE_SERVICE_ROLE_KEY");
   });
 
-  it("rechaza PPI a medio configurar", () => {
-    expect(() => leerEntorno({ ...base, PPI_PUBLIC_KEY: "x" })).toThrow(
-      /PPI_API_BASE_URL, PPI_PRIVATE_KEY/,
+  it("rechaza una URL de PPI inválida", () => {
+    expect(() => leerEntorno({ ...base, PPI_API_BASE_URL: "x" })).toThrow(
+      "PPI_API_BASE_URL",
     );
   });
 

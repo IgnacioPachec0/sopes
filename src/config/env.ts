@@ -17,10 +17,10 @@ const emails = z.preprocess(
   z.array(z.email()).min(1),
 );
 
+// Solo la URL de la API: las claves de PPI son de cada usuario, las carga en
+// la app y van cifradas a Vault. Nunca pasan por variables de entorno.
 const esquemaPpi = z.object({
   PPI_API_BASE_URL: url,
-  PPI_PUBLIC_KEY: texto,
-  PPI_PRIVATE_KEY: texto,
 });
 
 const esquemaBase = z.object({
@@ -38,7 +38,7 @@ type Variables = Record<string, string | undefined>;
 
 /** Valida la configuración. El error nombra las variables, nunca sus valores. */
 export function leerEntorno(variables: Variables): Entorno {
-  // PPI es opcional, pero todo o nada: a medio configurar es un error.
+  // PPI es opcional: sin URL, la app no ofrece conectarlo.
   const usaPpi = Object.keys(esquemaPpi.shape).some((k) => variables[k]);
   const base = esquemaBase.safeParse(variables);
   const ppi = usaPpi ? esquemaPpi.safeParse(variables) : undefined;

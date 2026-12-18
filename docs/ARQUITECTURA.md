@@ -16,13 +16,13 @@ Todo el código de Sopes sigue SOLID y 12-factor app. Este documento dice cómo 
 
 ## SOLID
 
-| Principio                 | Cómo se cumple                                                                                                                                                                     |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Responsabilidad única     | Una capa por tipo de cambio y un archivo por caso de uso.                                                                                                                          |
-| Abierto/cerrado           | Un broker nuevo es un archivo nuevo más una línea en `container.ts`. Ni el registro ni los demás brokers cambian.                                                                  |
-| Sustitución de Liskov     | Todo broker pasa `tests/contrato-broker.ts` y todo proveedor de cotizaciones, `tests/contrato-cotizaciones.ts`. `PpiAdapter` todavía no está implementado, por eso no se registra. |
-| Segregación de interfaces | `BrokerAdapter` se compone de cuatro interfaces chicas; los repositorios separan lectura de escritura.                                                                             |
-| Inversión de dependencias | Los casos de uso reciben interfaces del dominio. Las implementaciones se eligen solo en `container.ts`.                                                                            |
+| Principio                 | Cómo se cumple                                                                                                                                                                            |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Responsabilidad única     | Una capa por tipo de cambio y un archivo por caso de uso.                                                                                                                                 |
+| Abierto/cerrado           | Un broker nuevo es un archivo nuevo más una línea en `container.ts`. Ni el registro ni los demás brokers cambian.                                                                         |
+| Sustitución de Liskov     | Todo broker pasa `tests/contrato-broker.ts` y todo proveedor de cotizaciones, `tests/contrato-cotizaciones.ts`. `PpiAdapter` lo pasa contra un PPI de mentira (`tests/ppi/ppi-falso.ts`). |
+| Segregación de interfaces | `BrokerAdapter` se compone de cuatro interfaces chicas; los repositorios separan lectura de escritura.                                                                                    |
+| Inversión de dependencias | Los casos de uso reciben interfaces del dominio. Las implementaciones se eligen solo en `container.ts`.                                                                                   |
 
 ## Datos y permisos
 
@@ -51,6 +51,16 @@ El registro público de Supabase **tiene que estar cerrado**: la clave pública 
 
 Si faltan los de Vault, el cron no hace nada.
 
+## Brokers
+
+Cada usuario conecta su broker desde Inversiones. Las claves:
+
+1. Viajan una sola vez del navegador al servidor, que las prueba contra el broker (`conectarBroker`).
+2. Si andan, van a `guardar_credenciales_broker`, que las cifra en Vault. La tabla `credenciales_broker` solo guarda la referencia, y la sesión no puede leerla ni leer Vault.
+3. Solo los workers, con el service role, las descifran para sincronizar.
+
+Nunca pasan por variables de entorno: la única variable de PPI es `PPI_API_BASE_URL` (sandbox `https://clientapisbx.portfoliopersonal.com`, producción `https://clientapi.portfoliopersonal.com`).
+
 ## Entornos
 
 | Rama   | Vercel                    | Supabase               | Para qué                   |
@@ -72,7 +82,7 @@ Si faltan los de Vault, el cron no hace nada.
 | 1. Codebase            | Listo   | Un repo, una app.                                                                                                |
 | 2. Dependencias        | Listo   | `package-lock.json` y `npm ci`. Node en `.nvmrc` (24, el que usa el CI) y `engines` (24 o superior).             |
 | 3. Config              | Listo   | Solo variables de entorno, validadas al arrancar por `src/config/env.ts`. Sin valores por defecto.               |
-| 4. Servicios de apoyo  | Listo   | Supabase, PPI y la API de cotizaciones se configuran por variables de entorno.                                   |
+| 4. Servicios de apoyo  | Listo   | Supabase, la URL de PPI y la API de cotizaciones se configuran por variables de entorno.                         |
 | 5. Build, release, run | Listo   | El CI construye sin secretos; Vercel deploya cada rama y cada versión lleva un tag (`v0.2.0`).                   |
 | 6. Procesos            | Listo   | Nada se guarda en memoria entre requests; el estado va a Postgres.                                               |
 | 7. Port binding        | Listo   | `npm start` escucha en `PORT`.                                                                                   |

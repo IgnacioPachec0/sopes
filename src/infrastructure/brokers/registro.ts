@@ -1,11 +1,9 @@
-import type { BrokerAdapter } from "@/domain/puertos/broker";
-
 /** Brokers disponibles, por id. No conoce ningún broker en particular. */
-export class RegistroBrokers {
-  private readonly porId: ReadonlyMap<string, BrokerAdapter>;
+export class RegistroBrokers<T extends { readonly id: string }> {
+  private readonly porId: ReadonlyMap<string, T>;
 
-  constructor(brokers: readonly BrokerAdapter[]) {
-    const porId = new Map<string, BrokerAdapter>();
+  constructor(brokers: readonly T[]) {
+    const porId = new Map<string, T>();
     for (const broker of brokers) {
       if (porId.has(broker.id)) {
         throw new Error(`Broker duplicado: ${broker.id}`);
@@ -15,11 +13,11 @@ export class RegistroBrokers {
     this.porId = porId;
   }
 
-  obtener(id: string): BrokerAdapter | undefined {
+  obtener(id: string): T | undefined {
     return this.porId.get(id);
   }
 
-  listar(): BrokerAdapter[] {
+  listar(): T[] {
     return [...this.porId.values()];
   }
 }
