@@ -1,6 +1,7 @@
 import type { Categoria } from "@/domain/categoria";
 import type { Cuenta } from "@/domain/cuenta";
 import type { Movimiento } from "@/domain/movimiento";
+import type { Plantilla } from "@/domain/plantilla";
 import type { Presupuesto } from "@/domain/presupuesto";
 import type { MovimientoBroker, RangoFechas } from "@/domain/puertos/broker";
 
@@ -53,4 +54,20 @@ export interface RepositorioPresupuestos {
   fijar(presupuesto: Presupuesto): Promise<void>;
   /** Deja la categoría sin tope. No falla si no tenía. */
   quitar(categoriaId: string): Promise<void>;
+}
+
+export interface RepositorioPlantillas {
+  /** Ordenadas por nombre. */
+  listar(): Promise<Plantilla[]>;
+  /** Falla con NombreRepetido si ya hay un atajo con ese nombre. */
+  crear(plantilla: Plantilla): Promise<void>;
+  /** No falla si ya no existe. */
+  borrar(id: string): Promise<void>;
+}
+
+export class NombreRepetido extends Error {
+  constructor() {
+    super("Ya tenés un atajo con ese nombre.");
+    this.name = "NombreRepetido";
+  }
 }

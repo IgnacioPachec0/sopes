@@ -2,14 +2,23 @@
 
 import Decimal from "decimal.js";
 import { ArrowDown, Delete } from "lucide-react";
+import { motion } from "motion/react";
 import Link from "next/link";
-import { type ReactNode, useActionState, useEffect, useState } from "react";
 import {
+  type ReactNode,
+  useActionState,
+  useEffect,
+  useState,
+  useTransition,
+} from "react";
+import {
+  borrarPlantilla,
   type DatosSheet,
   type EstadoCarga,
   guardarMovimiento,
   type TipoCarga,
 } from "@/app/(app)/movimientos/acciones";
+import { Atajos } from "@/components/movimientos/atajos";
 import type { Edicion } from "@/components/movimientos/filas";
 import { iconoDeCategoria } from "@/components/movimientos/icono-categoria";
 import { mostrar, type Tecla, teclear } from "@/components/movimientos/teclado";
@@ -99,7 +108,11 @@ export function CargaRapida({
   inicial,
 }: {
   datos: DatosSheet;
-  alGuardar: (guardado: NonNullable<EstadoCarga["guardado"]>) => void;
+  /** `atajo`: el nombre, si se cargó de un toque con un atajo. */
+  alGuardar: (
+    guardado: NonNullable<EstadoCarga["guardado"]>,
+    atajo?: string,
+  ) => void;
   inicial?: Edicion;
 }) {
   const { cuentas, categorias } = datos;
@@ -126,6 +139,14 @@ export function CargaRapida({
   const [fecha, setFecha] = useState(inicial?.fecha ?? hoy);
   const [nota, setNota] = useState(inicial?.nota ?? "");
   const [conNota, setConNota] = useState(Boolean(inicial?.nota));
+  const [notaPedida, setNotaPedida] = useState(false);
+  const [plantillas, setPlantillas] = useState(datos.plantillas);
+  const [comoAtajo, setComoAtajo] = useState(false);
+  const [nombreAtajo, setNombreAtajo] = useState("");
+  const [recordarMonto, setRecordarMonto] = useState(true);
+  const [usando, setUsando] = useState<string>();
+  const [errorAtajo, setErrorAtajo] = useState<string>();
+  const [, empezar] = useTransition();
 
   const [{ error }, accion, guardando] = useActionState(
     async (previo: EstadoCarga, form: FormData) => {
@@ -205,10 +226,54 @@ export function CargaRapida({
         ? "Escribí cuánto llegó"
         : !transferencia && !categoriaId
           ? "Elegí una categoría"
-          : undefined;
+          : !transferencia && comoAtajo && !nombreAtajo.trim()
+            ? "Poné un nombre para el atajo"
+            : undefined;
   const nombreTipo = TIPOS.find(
     (t) => t.valor === tipo,
   )!.etiqueta.toLowerCase();
+
+  const simboloDe = (id: string) =>
+    simbolo(cuentas.find((c) => c.id === id)?.moneda ?? "ARS");
+
+  // Con monto, el atajo se guarda de un toque (y se puede deshacer); sin
+  // monto, completa el formulario y solo falta escribirlo.
+  const usarAtajo = (p: DatosSheet["plantillas"][number]) => {
+    setErrorAtajo(undefined);
+    if (!p.monto) {
+      setTipo(p.tipo);
+      setCuentaId(p.cuentaId);
+      setCategoriaId(p.categoriaId);
+      setNota(p.nombre);
+      setConNota(true);
+      return;
+    }
+    setUsando(p.id);
+    const form = new FormData();
+    form.set("tipo", p.tipo);
+    form.set("cuenta", p.cuentaId);
+    form.set("categoria", p.categoriaId);
+    form.set("monto", p.monto);
+    form.set("fecha", hoy());
+    form.set("nota", p.nombre);
+    empezar(async () => {
+      const { guardado, error: fallo } = await guardarMovimiento({}, form);
+      setUsando(undefined);
+      if (guardado) alGuardar(guardado, p.nombre);
+      else setErrorAtajo(fallo ?? "No pudimos cargarlo. Probá de nuevo.");
+    });
+  };
+
+  const quitarAtajo = (id: string) => {
+    const antes = plantillas;
+    setPlantillas((ps) => ps.filter((p) => p.id !== id));
+    empezar(async () => {
+      if (!(await borrarPlantilla(id))) {
+        setPlantillas(antes);
+        setErrorAtajo("No pudimos quitar el atajo. Probá de nuevo.");
+      }
+    });
+  };
 
   const cambiarTipo = (nuevo: TipoCarga) => {
     setTipo(nuevo);
@@ -228,6 +293,22 @@ export function CargaRapida({
         value={llega && cambiaMoneda ? llega.toFixed(2).replace(".", ",") : ""}
       />
       <input type="hidden" name="fecha" value={fecha} />
+
+      {!inicial && plantillas.length > 0 && (
+        <Atajos
+          plantillas={plantillas}
+          categorias={categorias}
+          simboloDe={simboloDe}
+          usando={usando}
+          alUsar={usarAtajo}
+          alBorrar={quitarAtajo}
+        />
+      )}
+      {errorAtajo && (
+        <p role="alert" className="-mt-2 tipo-body-sm text-error">
+          {errorAtajo}
+        </p>
+      )}
 
       {/* Tipo */}
       <div
@@ -458,7 +539,10 @@ export function CargaRapida({
               type="button"
               variant="ghost"
               className="h-11 text-texto-secundario"
-              onClick={() => setConNota(true)}
+              onClick={() => {
+                setConNota(true);
+                setNotaPedida(true);
+              }}
             >
               + Nota
             </Button>
@@ -471,7 +555,9 @@ export function CargaRapida({
             onChange={(e) => setNota(e.target.value)}
             placeholder="Ej.: cumple de Juli"
             maxLength={140}
-            autoFocus={!inicial}
+            // Solo si la pidió con "+ Nota": un atajo que la completa no
+            // tiene que abrir el teclado del sistema.
+            autoFocus={notaPedida}
             aria-label="Nota"
             className="h-12 w-full rounded-lg border border-borde-fuerte bg-superficie px-4 text-texto outline-none placeholder:text-texto-terciario focus-visible:border-marca focus-visible:ring-3 focus-visible:ring-marca/50"
           />
@@ -500,6 +586,67 @@ export function CargaRapida({
           </button>
         ))}
       </div>
+
+      {!inicial && !transferencia && (
+        <div className="flex flex-col gap-3 rounded-card border border-borde bg-superficie p-4">
+          <label className="flex cursor-pointer items-center justify-between gap-3">
+            <span>
+              <span className="block font-semibold">Guardar como atajo</span>
+              <span className="block tipo-caption text-texto-terciario">
+                Para cargarlo de un toque la próxima vez
+              </span>
+            </span>
+            <input
+              type="checkbox"
+              name="atajo"
+              checked={comoAtajo}
+              onChange={(e) => {
+                setComoAtajo(e.target.checked);
+                // Arranca con lo más probable: la nota o la categoría.
+                if (e.target.checked && !nombreAtajo) {
+                  setNombreAtajo(
+                    nota.trim() ||
+                      categorias.find((c) => c.id === categoriaId)?.nombre ||
+                      "",
+                  );
+                }
+              }}
+              className="peer sr-only"
+            />
+            <span
+              aria-hidden
+              className="relative h-7 w-12 shrink-0 rounded-full bg-superficie-elevada transition-colors peer-checked:bg-marca peer-focus-visible:ring-3 peer-focus-visible:ring-marca/50 after:absolute after:top-1 after:left-1 after:size-5 after:rounded-full after:bg-texto after:transition-transform peer-checked:after:translate-x-5"
+            />
+          </label>
+          {comoAtajo && (
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: "auto" }}
+              className="flex flex-col gap-3 overflow-hidden"
+            >
+              <input
+                name="nombreAtajo"
+                value={nombreAtajo}
+                onChange={(e) => setNombreAtajo(e.target.value)}
+                placeholder="Nombre del atajo, ej.: Café"
+                maxLength={40}
+                aria-label="Nombre del atajo"
+                className="h-12 w-full rounded-lg border border-borde-fuerte bg-fondo px-4 text-texto outline-none placeholder:text-texto-terciario focus-visible:border-marca focus-visible:ring-3 focus-visible:ring-marca/50"
+              />
+              <label className="flex cursor-pointer items-center gap-3 text-texto-secundario">
+                <input
+                  type="checkbox"
+                  name="recordarMonto"
+                  checked={recordarMonto}
+                  onChange={(e) => setRecordarMonto(e.target.checked)}
+                  className="size-5 accent-[#10B981]"
+                />
+                Recordar el monto (si varía, dejalo sin tildar)
+              </label>
+            </motion.div>
+          )}
+        </div>
+      )}
 
       {error && (
         <p role="alert" className="text-error">

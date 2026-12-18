@@ -1,6 +1,7 @@
 import type Decimal from "decimal.js";
 import type { Categoria } from "@/domain/categoria";
 import type { Cuenta } from "@/domain/cuenta";
+import type { Plantilla } from "@/domain/plantilla";
 import {
   CotizacionNoDisponible,
   type ProveedorCotizaciones,
@@ -8,11 +9,14 @@ import {
 import type {
   LectorCategorias,
   LectorCuentas,
+  RepositorioPlantillas,
 } from "@/domain/puertos/repositorios";
 
 export interface DatosDeCarga {
   cuentas: Cuenta[];
   categorias: Categoria[];
+  /** Los atajos de un toque, arriba del formulario. */
+  plantillas: Plantilla[];
   /** Para mostrar el equivalente en la otra moneda. Falta si no hay cotización. */
   mep?: Decimal;
 }
@@ -21,17 +25,19 @@ export interface DatosDeCarga {
 export function prepararCarga(deps: {
   cuentas: LectorCuentas;
   categorias: LectorCategorias;
+  plantillas: RepositorioPlantillas;
   cotizaciones: ProveedorCotizaciones;
 }) {
   return async (): Promise<DatosDeCarga> => {
-    const [cuentas, categorias, mep] = await Promise.all([
+    const [cuentas, categorias, plantillas, mep] = await Promise.all([
       deps.cuentas.listar(),
       deps.categorias.listar(),
+      deps.plantillas.listar(),
       deps.cotizaciones.obtenerMep().catch((error: unknown) => {
         if (error instanceof CotizacionNoDisponible) return undefined;
         throw error;
       }),
     ]);
-    return { cuentas, categorias, mep };
+    return { cuentas, categorias, plantillas, mep };
   };
 }

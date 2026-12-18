@@ -2,12 +2,14 @@ import Decimal from "decimal.js";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { dinero } from "@/domain/dinero";
+import { NombreRepetido } from "@/domain/puertos/repositorios";
 import type { Movimiento } from "@/domain/movimiento";
 import { CategoriasSupabase } from "@/infrastructure/supabase/categorias";
 import { AutenticacionSupabase } from "@/infrastructure/supabase/autenticacion";
 import { CotizacionesSupabase } from "@/infrastructure/supabase/cotizaciones";
 import { CuentasSupabase } from "@/infrastructure/supabase/cuentas";
 import { MovimientosSupabase } from "@/infrastructure/supabase/movimientos";
+import { PlantillasSupabase } from "@/infrastructure/supabase/plantillas";
 import { PresupuestosSupabase } from "@/infrastructure/supabase/presupuestos";
 
 const { API_URL, PUBLISHABLE_KEY, SECRET_KEY } = process.env as Record<
@@ -183,6 +185,37 @@ it("fija, reemplaza y quita presupuestos, cada uno los suyos", async () => {
   expect(await deAna.listarHasta("2027-12")).toEqual([
     tope(delivery!.id, "2027-01", "80"),
   ]);
+});
+
+it("guarda, lista y borra plantillas, y no repite nombres", async () => {
+  const [categoria] = await new CategoriasSupabase(ana).listar();
+  const cuentaId = crypto.randomUUID();
+  await new CuentasSupabase(ana).crear({
+    id: cuentaId,
+    nombre: "Para atajos",
+    tipo: "efectivo",
+    saldo: dinero(0, "ARS"),
+  });
+  const deAna = new PlantillasSupabase(ana);
+  const cafe = {
+    id: crypto.randomUUID(),
+    nombre: "Café",
+    tipo: "gasto" as const,
+    cuentaId,
+    moneda: "ARS" as const,
+    categoriaId: categoria!.id,
+    montoSugerido: new Decimal("3500.5"),
+  };
+  await deAna.crear(cafe);
+  await expect(
+    deAna.crear({ ...cafe, id: crypto.randomUUID() }),
+  ).rejects.toBeInstanceOf(NombreRepetido);
+  expect(await deAna.listar()).toEqual([cafe]);
+  expect(await new PlantillasSupabase(beto).listar()).toEqual([]);
+
+  await deAna.borrar(cafe.id);
+  await deAna.borrar(cafe.id); // otra vez: no falla
+  expect(await deAna.listar()).toEqual([]);
 });
 
 it("lee la última cotización MEP", async () => {

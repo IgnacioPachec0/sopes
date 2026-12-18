@@ -2,12 +2,17 @@ import Decimal from "decimal.js";
 import type { Categoria } from "@/domain/categoria";
 import type { Cuenta } from "@/domain/cuenta";
 import type { Movimiento } from "@/domain/movimiento";
+import type { Plantilla } from "@/domain/plantilla";
 import type { Presupuesto } from "@/domain/presupuesto";
 import type { RangoFechas } from "@/domain/puertos/broker";
 import {
   CotizacionNoDisponible,
   type ProveedorCotizaciones,
 } from "@/domain/puertos/cotizaciones";
+import {
+  NombreRepetido,
+  type RepositorioPlantillas,
+} from "@/domain/puertos/repositorios";
 import type {
   LectorCategorias,
   RepositorioPresupuestos,
@@ -88,5 +93,26 @@ export class PresupuestosEnMemoria implements RepositorioPresupuestos {
     this.presupuestos = this.presupuestos.filter(
       (p) => p.categoriaId !== categoriaId,
     );
+  }
+}
+
+export class PlantillasEnMemoria implements RepositorioPlantillas {
+  constructor(private plantillas: Plantilla[] = []) {}
+
+  async listar() {
+    return [...this.plantillas].sort((a, b) =>
+      a.nombre.localeCompare(b.nombre),
+    );
+  }
+
+  async crear(plantilla: Plantilla) {
+    if (this.plantillas.some((p) => p.nombre === plantilla.nombre)) {
+      throw new NombreRepetido();
+    }
+    this.plantillas.push(plantilla);
+  }
+
+  async borrar(id: string) {
+    this.plantillas = this.plantillas.filter((p) => p.id !== id);
   }
 }
