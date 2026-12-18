@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { calcularPatrimonio } from "@/application/calcular-patrimonio";
 import { crearCuenta } from "@/application/crear-cuenta";
 import { pedirCodigo, verificarCodigo } from "@/application/ingreso";
+import { listarCuentas } from "@/application/listar-cuentas";
 import { registrarMovimiento } from "@/application/registrar-movimiento";
 import { sincronizarMovimientos } from "@/application/sincronizar-movimientos";
 import { dinero } from "@/domain/dinero";
@@ -42,6 +43,27 @@ describe("crearCuenta", () => {
       RangeError,
     );
     expect(await cuentas.listar()).toEqual([]);
+  });
+});
+
+describe("listarCuentas", () => {
+  it("devuelve las cuentas con su saldo, agrupadas", async () => {
+    const caja = {
+      id: "1",
+      nombre: "Caja",
+      tipo: "efectivo" as const,
+      saldo: dinero(5000, "ARS"),
+    };
+    const ppi = {
+      id: "2",
+      nombre: "PPI",
+      tipo: "inversion" as const,
+      saldo: dinero(300, "USD"),
+    };
+    const listar = listarCuentas({
+      cuentas: new CuentasEnMemoria([ppi, caja]),
+    });
+    expect(await listar()).toEqual({ liquidez: [caja], broker: [ppi] });
   });
 });
 
