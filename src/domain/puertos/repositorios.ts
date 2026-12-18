@@ -1,4 +1,4 @@
-import type { Cartera } from "@/domain/cartera";
+import type { Cartera, FotoCartera } from "@/domain/cartera";
 import type { Categoria } from "@/domain/categoria";
 import type { Cuenta } from "@/domain/cuenta";
 import type { Movimiento } from "@/domain/movimiento";
@@ -48,6 +48,8 @@ export interface RepositorioMovimientos extends EscritorMovimientos {
 export interface LectorCarteras {
   /** Lo último sincronizado de cada broker del usuario, por broker. */
   listar(): Promise<Cartera[]>;
+  /** Las fotos diarias desde una fecha (YYYY-MM-DD) inclusive. */
+  fotos(desde: string): Promise<FotoCartera[]>;
 }
 
 /** Lo que se trae de un broker en una sincronización. */

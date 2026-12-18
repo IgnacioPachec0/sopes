@@ -16,6 +16,32 @@ export interface Cartera {
   ultimoIntento?: { resultado: ResultadoSync; terminadoEn: string };
 }
 
+/** Cuánto había en una cartera al cierre de un día, por moneda. */
+export interface FotoCartera {
+  broker: string;
+  /** YYYY-MM-DD, en Argentina. */
+  fecha: string;
+  montos: Dinero[];
+}
+
+/**
+ * Lo que había en las carteras al cierre de un período: de cada broker, la
+ * última foto entre `desde` y `hasta`. Un broker sin fotos en el período (no
+ * estaba conectado) no suma.
+ */
+export function carterasAlCierre(
+  fotos: FotoCartera[],
+  { desde, hasta }: { desde: string; hasta: string },
+): Dinero[] {
+  const ultima = new Map<string, FotoCartera>();
+  for (const foto of fotos) {
+    if (foto.fecha < desde || foto.fecha > hasta) continue;
+    const previa = ultima.get(foto.broker);
+    if (!previa || foto.fecha > previa.fecha) ultima.set(foto.broker, foto);
+  }
+  return [...ultima.values()].flatMap((f) => f.montos);
+}
+
 /** Todo lo de la cartera, también la plata sin invertir, en USD al MEP. */
 export function totalCarteraUsd(cartera: Cartera, mep: Decimal): Dinero {
   return patrimonioEnUsd(

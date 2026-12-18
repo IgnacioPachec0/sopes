@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import Decimal from "decimal.js";
 import { z } from "zod";
-import type { Cartera } from "@/domain/cartera";
+import type { Cartera, FotoCartera } from "@/domain/cartera";
 import { dinero } from "@/domain/dinero";
 import type { LectorCarteras } from "@/domain/puertos/repositorios";
 
@@ -33,6 +33,15 @@ const corridas = z.array(
     broker: z.string(),
     resultado: z.enum(["ok", "rechazada", "error"]),
     terminada_en: z.string(),
+  }),
+);
+
+const fotos = z.array(
+  z.object({
+    broker: z.string(),
+    fecha: z.string(),
+    moneda,
+    monto: z.string(),
   }),
 );
 
@@ -98,5 +107,26 @@ export class CarterasSupabase implements LectorCarteras {
       if (f.resultado === "ok") cartera.actualizadaEn ??= f.terminada_en;
     }
     return [...carteras.values()];
+  }
+
+  async fotos(desde: string): Promise<FotoCartera[]> {
+    const { data } = await this.cliente
+      .from("fotos_cartera")
+      .select("broker, fecha, moneda, monto::text")
+      .gte("fecha", desde)
+      .order("fecha")
+      .throwOnError();
+    const porDia = new Map<string, FotoCartera>();
+    for (const f of fotos.parse(data)) {
+      const clave = `${f.broker}|${f.fecha}`;
+      const foto = porDia.get(clave) ?? {
+        broker: f.broker,
+        fecha: f.fecha,
+        montos: [],
+      };
+      foto.montos.push(dinero(f.monto, f.moneda));
+      porDia.set(clave, foto);
+    }
+    return [...porDia.values()];
   }
 }

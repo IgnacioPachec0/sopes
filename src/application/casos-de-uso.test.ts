@@ -151,7 +151,7 @@ describe("listarMovimientos", () => {
   });
 });
 
-const sinCarteras = { listar: async () => [] };
+const sinCarteras = { listar: async () => [], fotos: async () => [] };
 const carteraPpi: Cartera = {
   broker: "ppi",
   posiciones: [
@@ -185,7 +185,10 @@ describe("prepararInversiones", () => {
   it("arma cada broker conectado con su total y su distribución", async () => {
     const datos = await prepararInversiones({
       conexiones: { listar: async () => [conexion("ppi"), conexion("otro")] },
-      carteras: { listar: async () => [carteraPpi, sinSincronizar] },
+      carteras: {
+        listar: async () => [carteraPpi, sinSincronizar],
+        fotos: async () => [],
+      },
       cotizaciones: new CotizacionesEnMemoria("1000"),
     })();
     const [ppi, otro] = datos.brokers;
@@ -198,7 +201,7 @@ describe("prepararInversiones", () => {
   it("sin MEP muestra la cartera pero no el total", async () => {
     const datos = await prepararInversiones({
       conexiones: { listar: async () => [conexion("ppi")] },
-      carteras: { listar: async () => [carteraPpi] },
+      carteras: { listar: async () => [carteraPpi], fotos: async () => [] },
       cotizaciones: new CotizacionesEnMemoria(),
     })();
     expect(datos.brokers[0]?.cartera?.posiciones).toHaveLength(1);
@@ -261,7 +264,18 @@ describe("prepararInicio", () => {
       movimientos: new MovimientosEnMemoria(),
       presupuestos: new PresupuestosEnMemoria(),
       cotizaciones: new CotizacionesEnMemoria("1000"),
-      carteras: { listar: async () => [carteraPpi, sinSincronizar] },
+      carteras: {
+        listar: async () => [carteraPpi, sinSincronizar],
+        fotos: async () => [
+          // Octubre: dos fotos, cuenta la última.
+          { broker: "ppi", fecha: "2026-10-10", montos: [dinero(99, "USD")] },
+          {
+            broker: "ppi",
+            fecha: "2026-10-31",
+            montos: [dinero(7, "USD"), dinero(1000, "ARS")],
+          },
+        ],
+      },
     })("2026-12-18");
     // 2 + 3 de cuentas, más 10 en posiciones y 1 en pesos sin invertir.
     expect(inicio.patrimonio?.total).toEqual(dinero(16, "USD"));
@@ -271,6 +285,10 @@ describe("prepararInicio", () => {
     );
     expect(inicio.patrimonio?.evolucion.at(-2)?.total).toEqual(
       dinero(5, "USD"),
+    );
+    // 5 de cuentas más la foto del 31 de octubre: 7 USD y 1 USD en pesos.
+    expect(inicio.patrimonio?.evolucion.at(-3)?.total).toEqual(
+      dinero(13, "USD"),
     );
   });
 

@@ -2,6 +2,7 @@ import Decimal from "decimal.js";
 import { describe, expect, it } from "vitest";
 import {
   type Cartera,
+  carterasAlCierre,
   distribucionPorClase,
   nombreDeClase,
   totalCarteraUsd,
@@ -67,5 +68,26 @@ describe("cartera", () => {
     [undefined, "Otros"],
   ])("%s se muestra como %s", (clase, nombre) => {
     expect(nombreDeClase(clase)).toBe(nombre);
+  });
+});
+
+describe("carterasAlCierre", () => {
+  const foto = (broker: string, fecha: string, usd: number) => ({
+    broker,
+    fecha,
+    montos: [dinero(usd, "USD")],
+  });
+
+  it("toma la última foto de cada broker dentro del período", () => {
+    const fotos = [
+      foto("ppi", "2026-11-05", 1),
+      foto("ppi", "2026-11-28", 2),
+      foto("otro", "2026-11-10", 3),
+      foto("ppi", "2026-12-01", 4),
+      foto("viejo", "2026-10-30", 5),
+    ];
+    expect(
+      carterasAlCierre(fotos, { desde: "2026-11-01", hasta: "2026-11-30" }),
+    ).toEqual([dinero(2, "USD"), dinero(3, "USD")]);
   });
 });
