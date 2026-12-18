@@ -499,7 +499,10 @@
       "project_id": "cjaphmoozmivmbxldobe",
       "auth": {
         "site_url": "env(SITE_URL)",
-        "additional_redirect_urls": [],
+        // site_url es producción (main en Vercel). Acá van las otras URLs a las
+        // que Supabase acepta redirigir: el preview fijo de dev, que comparte
+        // este mismo proyecto. Si dev tiene su propio Supabase, esto se va.
+        "additional_redirect_urls": ["https://sopes-dev.vercel.app/**"],
         // Con SMTP propio el tope lo ponemos nosotros: mails por hora.
         "rate_limit": { "email_sent": 30 },
         "email": {
