@@ -2,6 +2,7 @@ import Decimal from "decimal.js";
 import type { Categoria } from "@/domain/categoria";
 import type { Cuenta } from "@/domain/cuenta";
 import type { Movimiento } from "@/domain/movimiento";
+import type { Presupuesto } from "@/domain/presupuesto";
 import type { RangoFechas } from "@/domain/puertos/broker";
 import {
   CotizacionNoDisponible,
@@ -9,6 +10,7 @@ import {
 } from "@/domain/puertos/cotizaciones";
 import type {
   LectorCategorias,
+  RepositorioPresupuestos,
   RepositorioCuentas,
   RepositorioMovimientos,
 } from "@/domain/puertos/repositorios";
@@ -57,5 +59,30 @@ export class CotizacionesEnMemoria implements ProveedorCotizaciones {
   async obtenerMep() {
     if (this.mep === undefined) throw new CotizacionNoDisponible();
     return new Decimal(this.mep);
+  }
+}
+
+export class PresupuestosEnMemoria implements RepositorioPresupuestos {
+  constructor(private presupuestos: Presupuesto[] = []) {}
+
+  async listarHasta(mes: string) {
+    return this.presupuestos.filter((p) => p.mes <= mes);
+  }
+
+  async fijar(presupuesto: Presupuesto) {
+    this.presupuestos = [
+      ...this.presupuestos.filter(
+        (p) =>
+          p.categoriaId !== presupuesto.categoriaId ||
+          p.mes !== presupuesto.mes,
+      ),
+      presupuesto,
+    ];
+  }
+
+  async quitar(categoriaId: string) {
+    this.presupuestos = this.presupuestos.filter(
+      (p) => p.categoriaId !== categoriaId,
+    );
   }
 }

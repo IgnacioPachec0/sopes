@@ -7,6 +7,7 @@ import { listarCuentas } from "@/application/listar-cuentas";
 import { listarMovimientos } from "@/application/listar-movimientos";
 import { prepararCarga } from "@/application/preparar-carga";
 import { prepararInicio } from "@/application/preparar-inicio";
+import { definirPresupuestos } from "@/application/presupuestos";
 import { registrarCarga } from "@/application/registrar-carga";
 import { registrarMovimiento } from "@/application/registrar-movimiento";
 import { sincronizarMovimientos } from "@/application/sincronizar-movimientos";
@@ -19,6 +20,7 @@ import {
   CotizacionesEnMemoria,
   CuentasEnMemoria,
   MovimientosEnMemoria,
+  PresupuestosEnMemoria,
 } from "../../tests/repositorios-en-memoria";
 
 const ANA = "ana@example.test";
@@ -161,6 +163,7 @@ describe("prepararInicio", () => {
       cuentas: new CuentasEnMemoria([caja, ppi]),
       categorias: new CategoriasEnMemoria(),
       movimientos,
+      presupuestos: new PresupuestosEnMemoria(),
       cotizaciones: new CotizacionesEnMemoria("1000"),
     })("2026-12-18");
     expect(inicio.patrimonio?.total).toEqual(dinero(5, "USD"));
@@ -184,10 +187,77 @@ describe("prepararInicio", () => {
       cuentas: new CuentasEnMemoria([caja]),
       categorias: new CategoriasEnMemoria(),
       movimientos: new MovimientosEnMemoria(),
+      presupuestos: new PresupuestosEnMemoria(),
       cotizaciones: new CotizacionesEnMemoria(),
     })("2026-12-18");
     expect(inicio.cuentas).toHaveLength(1);
     expect(inicio.patrimonio).toBeUndefined();
+  });
+});
+
+describe("presupuestos", () => {
+  const gasto = (id: string, fecha: string, usd: number) => ({
+    id,
+    tipo: "gasto" as const,
+    cuentaId: "c",
+    categoriaId: "s",
+    dinero: dinero(usd, "USD"),
+    fecha,
+    nota: "",
+  });
+
+  it("el Inicio muestra cuánto va de cada tope y sugiere con el mes pasado", async () => {
+    const movimientos = new MovimientosEnMemoria();
+    await movimientos.guardar(gasto("1", "2026-12-03", 380));
+    await movimientos.guardar(gasto("2", "2026-11-10", 250));
+    const inicio = await prepararInicio({
+      cuentas: new CuentasEnMemoria(),
+      categorias: new CategoriasEnMemoria(),
+      movimientos,
+      presupuestos: new PresupuestosEnMemoria([
+        { categoriaId: "s", mes: "2026-10", montoUsd: new Decimal(400) },
+        { categoriaId: "d", mes: "2026-12", montoUsd: new Decimal(80) },
+      ]),
+      cotizaciones: new CotizacionesEnMemoria(),
+    })("2026-12-18");
+    expect(
+      inicio.presupuestos.map((p) => [
+        p.categoriaId,
+        p.gastado.toNumber(),
+        p.estado,
+      ]),
+    ).toEqual([
+      ["s", 380, "cerca"],
+      ["d", 0, "saludable"],
+    ]);
+    expect(inicio.gastadoMesPasado.get("s")?.toNumber()).toBe(250);
+  });
+
+  it("guarda solo lo que cambió y quita los que se vaciaron", async () => {
+    const repo = new PresupuestosEnMemoria([
+      { categoriaId: "s", mes: "2026-11", montoUsd: new Decimal(400) },
+      { categoriaId: "d", mes: "2026-11", montoUsd: new Decimal(80) },
+    ]);
+    await definirPresupuestos({ presupuestos: repo })("2026-12", [
+      { categoriaId: "s", montoUsd: new Decimal(400) },
+      { categoriaId: "d" },
+      { categoriaId: "a", montoUsd: new Decimal(50) },
+    ]);
+    expect(await repo.listarHasta("2026-12")).toEqual([
+      { categoriaId: "s", mes: "2026-11", montoUsd: new Decimal(400) },
+      { categoriaId: "a", mes: "2026-12", montoUsd: new Decimal(50) },
+    ]);
+  });
+
+  it("con un tope inválido no guarda ninguno", async () => {
+    const repo = new PresupuestosEnMemoria();
+    await expect(
+      definirPresupuestos({ presupuestos: repo })("2026-12", [
+        { categoriaId: "s", montoUsd: new Decimal(10) },
+        { categoriaId: "d", montoUsd: new Decimal(-1) },
+      ]),
+    ).rejects.toThrow(RangeError);
+    expect(await repo.listarHasta("2026-12")).toEqual([]);
   });
 });
 
