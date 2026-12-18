@@ -1,11 +1,16 @@
+import Decimal from "decimal.js";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { dinero } from "@/domain/dinero";
+import { NombreRepetido } from "@/domain/puertos/repositorios";
 import type { Movimiento } from "@/domain/movimiento";
+import { CategoriasSupabase } from "@/infrastructure/supabase/categorias";
 import { AutenticacionSupabase } from "@/infrastructure/supabase/autenticacion";
 import { CotizacionesSupabase } from "@/infrastructure/supabase/cotizaciones";
 import { CuentasSupabase } from "@/infrastructure/supabase/cuentas";
 import { MovimientosSupabase } from "@/infrastructure/supabase/movimientos";
+import { PlantillasSupabase } from "@/infrastructure/supabase/plantillas";
+import { PresupuestosSupabase } from "@/infrastructure/supabase/presupuestos";
 
 const { API_URL, PUBLISHABLE_KEY, SECRET_KEY } = process.env as Record<
   string,
@@ -117,6 +122,121 @@ it("guarda y lee cuentas y movimientos sin perder precisión", async () => {
   await expect(
     new MovimientosSupabase(beto).guardar({ ...gasto, nota: "robado" }),
   ).rejects.toThrow();
+
+  // Deshacer: Beto no puede borrar lo de Ana; Ana sí.
+  await new MovimientosSupabase(beto).borrar(gasto.id);
+  expect(await movimientos.listar(RANGO)).toHaveLength(2);
+  expect(await movimientos.buscar(gasto.id)).toEqual(gasto);
+  expect(await new MovimientosSupabase(beto).buscar(gasto.id)).toBeUndefined();
+  await movimientos.borrar(gasto.id);
+  await movimientos.borrar(gasto.id); // otra vez: no falla
+  expect(await movimientos.buscar(gasto.id)).toBeUndefined();
+  expect(await movimientos.listar(RANGO)).toEqual([
+    { ...transferencia, cotizacionMep: undefined },
+  ]);
+});
+
+it("archiva y desarchiva una cuenta sin perder su saldo", async () => {
+  const cuentas = new CuentasSupabase(ana);
+  const id = crypto.randomUUID();
+  await cuentas.crear({
+    id,
+    nombre: "Para archivar",
+    tipo: "billetera",
+    saldo: dinero(0, "ARS"),
+  });
+  const buscar = async () => (await cuentas.listar()).find((c) => c.id === id);
+  await cuentas.archivar(id, true);
+  expect((await buscar())?.archivada).toBe(true);
+  await cuentas.archivar(id, false);
+  expect(await buscar()).toEqual({
+    id,
+    nombre: "Para archivar",
+    tipo: "billetera",
+    saldo: dinero("0", "ARS"),
+  });
+});
+
+it("cada usuario lee solo sus categorías, ordenadas", async () => {
+  const deAna = await new CategoriasSupabase(ana).listar();
+  const deBeto = await new CategoriasSupabase(beto).listar();
+  expect(deAna.map((c) => c.nombre)).toEqual([
+    "Auto",
+    "Delivery",
+    "Otros",
+    "Salidas",
+    "Salud",
+    "Servicios",
+    "Sueldo",
+    "Supermercado",
+    "Suscripciones",
+  ]);
+  const idsDeAna = new Set(deAna.map((c) => c.id));
+  expect(deBeto.some((c) => idsDeAna.has(c.id))).toBe(false);
+});
+
+it("fija, reemplaza y quita presupuestos, cada uno los suyos", async () => {
+  const [super_, delivery] = await new CategoriasSupabase(ana).listar();
+  const deAna = new PresupuestosSupabase(ana);
+  const tope = (categoriaId: string, mes: string, monto: string) => ({
+    categoriaId,
+    mes,
+    montoUsd: new Decimal(monto),
+  });
+
+  await deAna.fijar(tope(super_!.id, "2026-11", "300"));
+  await deAna.fijar(tope(super_!.id, "2026-12", "400.5"));
+  await deAna.fijar(tope(super_!.id, "2026-12", "410.25")); // reemplaza
+  await deAna.fijar(tope(delivery!.id, "2027-01", "80"));
+
+  const hastaDiciembre = await deAna.listarHasta("2026-12");
+  expect(
+    hastaDiciembre.map((p) => `${p.mes} ${p.montoUsd.toString()}`).sort(),
+  ).toEqual(["2026-11 300", "2026-12 410.25"]);
+
+  // Beto no los ve ni puede ponerle un tope a una categoría de Ana.
+  const deBeto = new PresupuestosSupabase(beto);
+  expect(await deBeto.listarHasta("2027-12")).toEqual([]);
+  await expect(
+    deBeto.fijar(tope(super_!.id, "2026-12", "1")),
+  ).rejects.toThrow();
+
+  await deAna.quitar(super_!.id);
+  await deAna.quitar(super_!.id); // otra vez: no falla
+  expect(await deAna.listarHasta("2027-12")).toEqual([
+    tope(delivery!.id, "2027-01", "80"),
+  ]);
+});
+
+it("guarda, lista y borra plantillas, y no repite nombres", async () => {
+  const [categoria] = await new CategoriasSupabase(ana).listar();
+  const cuentaId = crypto.randomUUID();
+  await new CuentasSupabase(ana).crear({
+    id: cuentaId,
+    nombre: "Para atajos",
+    tipo: "efectivo",
+    saldo: dinero(0, "ARS"),
+  });
+  const deAna = new PlantillasSupabase(ana);
+  const cafe = {
+    id: crypto.randomUUID(),
+    nombre: "Café",
+    tipo: "gasto" as const,
+    cuentaId,
+    moneda: "ARS" as const,
+    categoriaId: categoria!.id,
+    montoSugerido: new Decimal("3500.5"),
+  };
+  await deAna.crear(cafe);
+  await expect(
+    deAna.crear({ ...cafe, id: crypto.randomUUID() }),
+  ).rejects.toBeInstanceOf(NombreRepetido);
+  expect(await deAna.listar()).toEqual([cafe]);
+  expect(await new PlantillasSupabase(beto).listar()).toEqual([]);
+
+  await deAna.borrar(cafe.id);
+  await deAna.borrar(cafe.id); // otra vez: no falla
+  expect(await deAna.listar()).toEqual([]);
 });
 
 it("lee la última cotización MEP", async () => {

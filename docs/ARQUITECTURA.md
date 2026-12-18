@@ -51,6 +51,20 @@ El registro público de Supabase **tiene que estar cerrado**: la clave pública 
 
 Si faltan los de Vault, el cron no hace nada.
 
+## Entornos
+
+| Rama   | Vercel                    | Supabase               | Para qué                   |
+| ------ | ------------------------- | ---------------------- | -------------------------- |
+| `main` | Production, `sopes-three` | `cjaphmoozmivmbxldobe` | Datos reales               |
+| `dev`  | Preview fijo, `sopes-dev` | `etbvmekyugultaloqaom` | Probar antes de producción |
+| local  | `npm run dev`             | `supabase start`       | Desarrollo y tests         |
+
+- Vercel deploya solo con cada push; las variables de cada Supabase están en Vercel, separadas por entorno (Production y Preview). Ningún valor está en el repo.
+- La auth de cada proyecto en la nube sale de `remotes` en `supabase/config.jsonc` y se aplica con `npx supabase config push`. La CLI queda linkeada a dev; para producción, `--remote=cjaphmoozmivmbxldobe`.
+- Una migración nueva va primero a dev (`npx supabase db push` con dev linkeado) y, cuando anda, a producción.
+- Cada proyecto tiene sus propios secretos de Edge Function y de Vault (ver Cotizaciones); no se comparten.
+- `main` está protegida: solo entra por PR con el CI en verde.
+
 ## 12-factor
 
 | Factor                 | Estado  | Cómo se cumple                                                                                                   |
@@ -59,12 +73,12 @@ Si faltan los de Vault, el cron no hace nada.
 | 2. Dependencias        | Listo   | `package-lock.json` y `npm ci`. Node en `.nvmrc` (24, el que usa el CI) y `engines` (24 o superior).             |
 | 3. Config              | Listo   | Solo variables de entorno, validadas al arrancar por `src/config/env.ts`. Sin valores por defecto.               |
 | 4. Servicios de apoyo  | Listo   | Supabase, PPI y la API de cotizaciones se configuran por variables de entorno.                                   |
-| 5. Build, release, run | Parcial | El CI construye sin secretos. Falta conectar Vercel para el release.                                             |
+| 5. Build, release, run | Listo   | El CI construye sin secretos; Vercel deploya cada rama y cada versión lleva un tag (`v0.2.0`).                   |
 | 6. Procesos            | Listo   | Nada se guarda en memoria entre requests; el estado va a Postgres.                                               |
 | 7. Port binding        | Listo   | `npm start` escucha en `PORT`.                                                                                   |
 | 8. Concurrencia        | Parcial | `sync-cotizaciones` corre aparte de la web, cada 10 minutos, con `pg_cron`. Faltan las otras dos Edge Functions. |
 | 9. Disposability       | Listo   | Guardar un movimiento y sincronizar cotizaciones son idempotentes: se pueden cortar y reintentar.                |
-| 10. Paridad dev/prod   | Listo   | Mismas migraciones en la base local, el CI y producción.                                                         |
+| 10. Paridad dev/prod   | Listo   | Mismas migraciones y config en local, el CI, dev y producción.                                                   |
 | 11. Logs               | Listo   | La app y `sync-cotizaciones` emiten JSON por línea a stdout.                                                     |
 | 12. Procesos admin     | Listo   | Scripts versionados en `scripts/` y cambios de base solo por migraciones.                                        |
 

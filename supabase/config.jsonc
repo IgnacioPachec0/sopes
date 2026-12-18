@@ -490,19 +490,18 @@
       // "format_options": "{\"keywordCase\":\"upper\",\"indent\":2,\"maxWidth\":180,\"commaStyle\":\"trailing\"}",
     }
   },
-  // Producción (el proyecto en la nube). Solo lo que difiere de local; lo demás
-  // sale de arriba. Los valores sensibles o personales vienen del entorno:
-  // SITE_URL, SMTP_USER y SMTP_PASS (ver .env.example). El project_id va fijo
-  // porque la CLI lo usa para elegir este bloque, y no es secreto.
+  // Los proyectos en la nube. Solo lo que difiere de local; lo demás sale de
+  // arriba. La CLI elige el bloque por project_id (no es secreto), según el
+  // proyecto linkeado o --remote=<id>. Los secretos vienen del entorno:
+  // SMTP_USER y SMTP_PASS (ver .env.example). Los dos bloques son iguales salvo
+  // el proyecto y la URL, para que dev se comporte como producción.
   "remotes": {
+    // main en Vercel.
     "produccion": {
       "project_id": "cjaphmoozmivmbxldobe",
       "auth": {
-        "site_url": "env(SITE_URL)",
-        // site_url es producción (main en Vercel). Acá van las otras URLs a las
-        // que Supabase acepta redirigir: el preview fijo de dev, que comparte
-        // este mismo proyecto. Si dev tiene su propio Supabase, esto se va.
-        "additional_redirect_urls": ["https://sopes-dev.vercel.app/**"],
+        "site_url": "https://sopes-three.vercel.app",
+        "additional_redirect_urls": [],
         // Con SMTP propio el tope lo ponemos nosotros: mails por hora.
         "rate_limit": { "email_sent": 30 },
         "email": {
@@ -517,6 +516,34 @@
             "sender_name": "Sopes"
           },
           // Local va rápido para los tests; en producción, un reenvío por minuto.
+          "max_frequency": "1m",
+          "enable_confirmations": true
+        },
+        "mfa": { "totp": { "enroll_enabled": true, "verify_enabled": true } },
+        "sms": { "enable_confirmations": true }
+      },
+      "storage": { "vector": { "enabled": false } }
+    },
+    // dev en Vercel (preview fijo). Base aparte: acá se prueban las migraciones.
+    "dev": {
+      "project_id": "etbvmekyugultaloqaom",
+      "auth": {
+        "site_url": "https://sopes-dev.vercel.app",
+        "additional_redirect_urls": [],
+        // Con SMTP propio el tope lo ponemos nosotros: mails por hora.
+        "rate_limit": { "email_sent": 30 },
+        "email": {
+          // En el plan gratis, cambiar la plantilla exige SMTP propio.
+          "smtp": {
+            "enabled": true,
+            "host": "smtp.gmail.com",
+            "port": 587,
+            "user": "env(SMTP_USER)",
+            "pass": "env(SMTP_PASS)",
+            "admin_email": "env(SMTP_USER)",
+            "sender_name": "Sopes (dev)"
+          },
+          // Igual que producción: un reenvío por minuto.
           "max_frequency": "1m",
           "enable_confirmations": true
         },

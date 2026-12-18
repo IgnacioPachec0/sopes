@@ -21,12 +21,14 @@
     "prestart": "npm run -s env:check"
   },
   "dependencies": {
+    "@number-flow/react": "^0.6.2",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.0",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "decimal.js": "^10.6.0",
     "lucide-react": "^1.88.0",
+    "motion": "^15.0.3",
     "next": "16.5.1",
     "radix-ui": "^1.8.4",
     "react": "19.3.1",
