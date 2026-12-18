@@ -97,7 +97,10 @@ export function AgregarCuenta() {
   return (
     <Sheet open={abierto} onOpenChange={setAbierto}>
       <SheetTrigger asChild>
-        <Button variant="link" className="h-11 px-0">
+        <Button
+          variant="ghost"
+          className="h-11 px-2 text-sm font-semibold text-marca hover:text-marca"
+        >
           <Plus aria-hidden />
           Agregar cuenta
         </Button>

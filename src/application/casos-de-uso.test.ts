@@ -50,23 +50,42 @@ describe("crearCuenta", () => {
 });
 
 describe("listarCuentas", () => {
-  it("devuelve las cuentas con su saldo, agrupadas", async () => {
-    const caja = {
-      id: "1",
-      nombre: "Caja",
-      tipo: "efectivo" as const,
-      saldo: dinero(5000, "ARS"),
-    };
-    const ppi = {
-      id: "2",
-      nombre: "PPI",
-      tipo: "inversion" as const,
-      saldo: dinero(300, "USD"),
-    };
-    const listar = listarCuentas({
-      cuentas: new CuentasEnMemoria([ppi, caja]),
+  const caja = {
+    id: "1",
+    nombre: "Caja",
+    tipo: "efectivo" as const,
+    saldo: dinero(3000, "ARS"),
+  };
+  const dolares = {
+    id: "2",
+    nombre: "Dólares",
+    tipo: "banco" as const,
+    saldo: dinero(10, "USD"),
+  };
+  const ppi = {
+    id: "3",
+    nombre: "PPI",
+    tipo: "inversion" as const,
+    saldo: dinero(300, "USD"),
+  };
+  const armar = (mep?: string) =>
+    listarCuentas({
+      cuentas: new CuentasEnMemoria([ppi, caja, dolares]),
+      cotizaciones: new CotizacionesEnMemoria(mep),
     });
-    expect(await listar()).toEqual({ liquidez: [caja], broker: [ppi] });
+
+  it("agrupa y suma la liquidez diaria en USD, sin el broker", async () => {
+    const resumen = await armar("1500")();
+    expect(resumen.liquidez).toEqual([caja, dolares]);
+    expect(resumen.broker).toEqual([ppi]);
+    expect(resumen.totalLiquido).toEqual(dinero(12, "USD"));
+    expect(resumen.mep).toEqual(new Decimal(1500));
+  });
+
+  it("muestra las cuentas aunque no haya cotización", async () => {
+    const resumen = await armar()();
+    expect(resumen.liquidez).toHaveLength(2);
+    expect(resumen.totalLiquido).toBeUndefined();
   });
 });
 

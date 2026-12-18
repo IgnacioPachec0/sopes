@@ -54,7 +54,7 @@ export async function crearContainer() {
     verificarCodigo: verificarCodigo(ingreso),
     cerrarSesion: () => autenticacion.cerrarSesion(),
     crearCuenta: crearCuenta({ cuentas, generarId }),
-    listarCuentas: listarCuentas({ cuentas }),
+    listarCuentas: listarCuentas({ cuentas, cotizaciones }),
     registrarMovimiento: registrar,
     registrarCarga: registrarCarga({
       cuentas,
