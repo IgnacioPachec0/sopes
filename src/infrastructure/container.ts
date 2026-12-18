@@ -4,6 +4,7 @@ import { pedirCodigo, verificarCodigo } from "@/application/ingreso";
 import { listarCuentas } from "@/application/listar-cuentas";
 import { listarMovimientos } from "@/application/listar-movimientos";
 import { prepararCarga } from "@/application/preparar-carga";
+import { prepararInicio } from "@/application/preparar-inicio";
 import { registrarCarga } from "@/application/registrar-carga";
 import { registrarMovimiento } from "@/application/registrar-movimiento";
 import { entorno } from "@/config/env";
@@ -69,6 +70,12 @@ export async function crearContainer() {
     }),
     borrarMovimiento: (id: string) => movimientos.borrar(id),
     prepararCarga: prepararCarga({ cuentas, categorias, cotizaciones }),
+    prepararInicio: prepararInicio({
+      cuentas,
+      categorias,
+      movimientos,
+      cotizaciones,
+    }),
     calcularPatrimonio: calcularPatrimonio({ cuentas, cotizaciones }),
     ultimaMep: () => cotizaciones.ultimaMep(),
   };
