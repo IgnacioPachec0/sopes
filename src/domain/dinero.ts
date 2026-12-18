@@ -51,3 +51,15 @@ export function formatearDinero(
   const signo = redondeado.isNegative() && !redondeado.isZero() ? "-" : "";
   return `${signo}${simbolo} ${numero}`;
 }
+
+/**
+ * Lee un monto escrito a la argentina: "1.234,56", "1234,5", "-500" o
+ * "$ 3.200". El punto siempre es de miles y la coma, decimal.
+ */
+export function leerMonto(texto: string): Decimal {
+  const limpio = texto.replace(/\$|USD|\s/gi, "").replace(/\./g, "");
+  if (!/^-?\d+(,\d+)?$/.test(limpio)) {
+    throw new RangeError(`Monto inválido: ${texto}`);
+  }
+  return new Decimal(limpio.replace(",", "."));
+}
