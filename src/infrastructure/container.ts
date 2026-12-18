@@ -41,10 +41,19 @@ export async function crearContainer() {
   // Primero la sesión: lee cookies, y así el entorno se lee por pedido y no
   // en el build (ver clienteDeSesion).
   const cliente = await clienteDeSesion();
-  // Sumar un broker = su archivo nuevo + una línea acá. PPI solo si hay URL.
+  // Sumar un broker = su archivo nuevo + una línea acá. PPI solo si está
+  // configurado.
   const { ppi } = entorno();
   const brokers = new RegistroBrokers<FabricaBroker>([
-    ...(ppi ? [fabricaPpi({ baseUrl: ppi.PPI_API_BASE_URL })] : []),
+    ...(ppi
+      ? [
+          fabricaPpi({
+            baseUrl: ppi.PPI_API_BASE_URL,
+            authorizedClient: ppi.PPI_AUTHORIZED_CLIENT,
+            clientKey: ppi.PPI_CLIENT_KEY,
+          }),
+        ]
+      : []),
   ]);
   const cuentas = new CuentasSupabase(cliente);
   const movimientos = new MovimientosSupabase(cliente);

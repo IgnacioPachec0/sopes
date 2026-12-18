@@ -59,7 +59,13 @@ Cada usuario conecta su broker desde Inversiones. Las claves:
 2. Si andan, van a `guardar_credenciales_broker`, que las cifra en Vault. La tabla `credenciales_broker` solo guarda la referencia, y la sesión no puede leerla ni leer Vault.
 3. Solo los workers, con el service role, las descifran para sincronizar.
 
-Nunca pasan por variables de entorno: la única variable de PPI es `PPI_API_BASE_URL` (sandbox `https://clientapisbx.portfoliopersonal.com`, producción `https://clientapi.portfoliopersonal.com`).
+Nunca pasan por variables de entorno. Las variables de PPI configuran a la app, igual para todos los usuarios:
+
+| Variable                | Qué es                                                                                                     |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `PPI_API_BASE_URL`      | Sandbox `https://clientapisbx.portfoliopersonal.com`, producción `https://clientapi.portfoliopersonal.com` |
+| `PPI_AUTHORIZED_CLIENT` | Identifica al programa que se conecta (cabecera `AuthorizedClient`)                                        |
+| `PPI_CLIENT_KEY`        | Su clave de cliente (cabecera `ClientKey`); cambia entre sandbox y producción                              |
 
 ## Entornos
 

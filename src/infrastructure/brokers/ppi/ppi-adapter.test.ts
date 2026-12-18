@@ -8,9 +8,12 @@ import {
   tipoMovimientoPpi,
 } from "@/infrastructure/brokers/ppi/ppi-adapter";
 import { contratoBroker } from "../../../../tests/contrato-broker";
-import { CREDENCIALES, ppiFalso } from "../../../../tests/ppi/ppi-falso";
+import {
+  CONFIG,
+  CREDENCIALES,
+  ppiFalso,
+} from "../../../../tests/ppi/ppi-falso";
 
-const CONFIG = { baseUrl: "https://ppi.example.test" };
 const crear = (opciones?: { login?: number }) => {
   const falso = ppiFalso(opciones);
   return {
@@ -43,6 +46,13 @@ describe("PpiAdapter", () => {
     expect(pedidos.filter((p) => p.ruta === "Account/LoginApi")).toHaveLength(
       1,
     );
+  });
+
+  it("acepta el token envuelto en una lista, como lo muestra el Swagger", async () => {
+    const pedir = (async () =>
+      Response.json([{ accessToken: "t" }])) as unknown as typeof fetch;
+    const broker = fabricaPpi(CONFIG, pedir).crear(CREDENCIALES);
+    expect(await broker.validarCredenciales()).toBe(true);
   });
 
   it.each([400, 401, 403])(

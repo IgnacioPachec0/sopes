@@ -22,13 +22,22 @@ import type {
  * Functions. Las claves llegan por constructor, nunca de variables de entorno.
  */
 
-/** Lo que pide PPI para el login. Los cuatro salen de "Gestión de servicio API". */
+/** Las claves de cada usuario. Salen de "Gestión de servicio API" en PPI. */
 export const CAMPOS_PPI = [
   { clave: "apiKey", etiqueta: "Clave pública" },
   { clave: "apiSecret", etiqueta: "Clave privada" },
-  { clave: "authorizedClient", etiqueta: "Authorized Client" },
-  { clave: "clientKey", etiqueta: "Client Key" },
 ] as const satisfies readonly CampoCredencial[];
+
+/**
+ * Configuración de la app, igual para todos los usuarios. AuthorizedClient y
+ * ClientKey identifican al programa que se conecta (no a la persona) y cambian
+ * entre sandbox y producción: por eso van por variables de entorno.
+ */
+export interface ConfigPpi {
+  baseUrl: string;
+  authorizedClient: string;
+  clientKey: string;
+}
 
 type CredencialesPpi = Record<(typeof CAMPOS_PPI)[number]["clave"], string>;
 
@@ -37,10 +46,12 @@ const ESPERA_MS = 15_000;
 
 const numero = z.coerce.number().refine(Number.isFinite);
 
-// PPI devuelve el token dentro de una lista de un elemento.
+// El Swagger muestra el token dentro de una lista y la librería oficial lo lee
+// como objeto: se aceptan las dos formas.
+const conToken = z.object({ accessToken: z.string().min(1) });
 const esquemaToken = z
-  .tuple([z.object({ accessToken: z.string().min(1) })], z.unknown())
-  .transform(([{ accessToken }]) => accessToken);
+  .union([conToken, z.tuple([conToken], z.unknown())])
+  .transform((t) => (Array.isArray(t) ? t[0] : t).accessToken);
 
 const esquemaCuentas = z.array(z.object({ accountNumber: z.string().min(1) }));
 
@@ -137,7 +148,7 @@ export class PpiAdapter implements BrokerAdapter {
   private token?: Promise<string>;
 
   constructor(
-    private readonly config: { baseUrl: string },
+    private readonly config: ConfigPpi,
     private readonly credenciales: CredencialesPpi,
     private readonly pedir: typeof fetch = fetch,
   ) {}
@@ -152,8 +163,8 @@ export class PpiAdapter implements BrokerAdapter {
 
   private cabecerasCliente(): Record<string, string> {
     return {
-      AuthorizedClient: this.credenciales.authorizedClient,
-      ClientKey: this.credenciales.clientKey,
+      AuthorizedClient: this.config.authorizedClient,
+      ClientKey: this.config.clientKey,
     };
   }
 
@@ -331,9 +342,9 @@ export class PpiAdapter implements BrokerAdapter {
   }
 }
 
-/** Arma un PpiAdapter por usuario. `baseUrl` es configuración, no un secreto. */
+/** Arma un PpiAdapter por usuario, con la configuración de la app. */
 export function fabricaPpi(
-  config: { baseUrl: string },
+  config: ConfigPpi,
   pedir: typeof fetch = fetch,
 ): FabricaBroker {
   return {

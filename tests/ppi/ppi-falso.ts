@@ -7,6 +7,10 @@
 export const CREDENCIALES = {
   apiKey: "publica-de-prueba",
   apiSecret: "privada-de-prueba",
+};
+
+export const CONFIG = {
+  baseUrl: "https://ppi.example.test",
   authorizedClient: "cliente-de-prueba",
   clientKey: "client-key-de-prueba",
 };
@@ -14,16 +18,15 @@ export const CREDENCIALES = {
 const TOKEN = "token-de-prueba";
 
 const RESPUESTAS: Record<string, unknown> = {
-  "Account/LoginApi": [
-    {
-      creationDate: "2026-12-18T12:00:00.000Z",
-      expirationDate: "2026-12-18T13:00:00.000Z",
-      accessToken: TOKEN,
-      expires: 3600,
-      refreshToken: "refresh-de-prueba",
-      tokenType: "bearer",
-    },
-  ],
+  // Como lo lee la librería oficial de PPI: un objeto.
+  "Account/LoginApi": {
+    creationDate: "2026-12-18T12:00:00.000Z",
+    expirationDate: "2026-12-18T13:00:00.000Z",
+    accessToken: TOKEN,
+    expires: 3600,
+    refreshToken: "refresh-de-prueba",
+    tokenType: "bearer",
+  },
   "Account/Accounts": [{ accountNumber: "12345", name: "Ana Prueba" }],
   "Account/AvailableBalance": [
     { name: "Pesos", symbol: "$", amount: 150000.5, settlement: "INMEDIATA" },
