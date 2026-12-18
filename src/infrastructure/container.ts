@@ -3,7 +3,7 @@ import { crearCuenta } from "@/application/crear-cuenta";
 import { pedirCodigo, verificarCodigo } from "@/application/ingreso";
 import { listarCuentas } from "@/application/listar-cuentas";
 import { prepararCarga } from "@/application/preparar-carga";
-import { registrarGasto } from "@/application/registrar-gasto";
+import { registrarCarga } from "@/application/registrar-carga";
 import { registrarMovimiento } from "@/application/registrar-movimiento";
 import { entorno } from "@/config/env";
 import type { BrokerAdapter } from "@/domain/puertos/broker";
@@ -56,10 +56,11 @@ export async function crearContainer() {
     crearCuenta: crearCuenta({ cuentas, generarId }),
     listarCuentas: listarCuentas({ cuentas }),
     registrarMovimiento: registrar,
-    registrarGasto: registrarGasto({
+    registrarCarga: registrarCarga({
       cuentas,
       registrarMovimiento: registrar,
     }),
+    deshacerMovimiento: (id: string) => movimientos.borrar(id),
     prepararCarga: prepararCarga({ cuentas, categorias, cotizaciones }),
     calcularPatrimonio: calcularPatrimonio({ cuentas, cotizaciones }),
   };

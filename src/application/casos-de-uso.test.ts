@@ -5,7 +5,7 @@ import { crearCuenta } from "@/application/crear-cuenta";
 import { pedirCodigo, verificarCodigo } from "@/application/ingreso";
 import { listarCuentas } from "@/application/listar-cuentas";
 import { prepararCarga } from "@/application/preparar-carga";
-import { registrarGasto } from "@/application/registrar-gasto";
+import { registrarCarga } from "@/application/registrar-carga";
 import { registrarMovimiento } from "@/application/registrar-movimiento";
 import { sincronizarMovimientos } from "@/application/sincronizar-movimientos";
 import { dinero } from "@/domain/dinero";
@@ -98,56 +98,93 @@ describe("prepararCarga", () => {
   });
 });
 
-describe("registrarGasto", () => {
+describe("registrarCarga", () => {
+  const RANGO = { desde: "2026-12-01", hasta: "2026-12-31" };
+  const cuenta = (id: string, moneda: "ARS" | "USD") => ({
+    id,
+    nombre: id,
+    tipo: "banco" as const,
+    saldo: dinero(0, moneda),
+  });
   const armar = () => {
     const movimientos = new MovimientosEnMemoria();
-    const registrar = registrarGasto({
+    const registrar = registrarCarga({
       cuentas: new CuentasEnMemoria([
-        {
-          id: "usd",
-          nombre: "Dólares",
-          tipo: "efectivo",
-          saldo: dinero(100, "USD"),
-        },
+        cuenta("pesos", "ARS"),
+        cuenta("otra-pesos", "ARS"),
+        cuenta("usd", "USD"),
       ]),
       registrarMovimiento: registrarMovimiento({
         movimientos,
         cotizaciones: new CotizacionesEnMemoria("1500"),
-        generarId: () => "g1",
+        generarId: () => "m1",
       }),
     });
-    return { movimientos, registrar };
+    const guardado = async () => (await movimientos.listar(RANGO))[0];
+    return { registrar, guardado };
   };
+  const comunes = { monto: new Decimal(12), fecha: "2026-12-18" };
 
-  it("usa la moneda de la cuenta", async () => {
-    const { movimientos, registrar } = armar();
+  it.each(["gasto", "ingreso"] as const)(
+    "un %s usa la moneda de la cuenta",
+    async (tipo) => {
+      const { registrar, guardado } = armar();
+      await registrar({ ...comunes, tipo, cuentaId: "usd", categoriaId: "s" });
+      expect(await guardado()).toMatchObject({
+        tipo,
+        categoriaId: "s",
+        dinero: dinero(12, "USD"),
+        cotizacionMep: new Decimal(1500),
+      });
+    },
+  );
+
+  it("una compra de MEP sale en pesos y llega en dólares", async () => {
+    const { registrar, guardado } = armar();
     await registrar({
-      cuentaId: "usd",
-      categoriaId: "s",
-      monto: new Decimal(12),
-      fecha: "2026-12-18",
+      ...comunes,
+      tipo: "transferencia",
+      monto: new Decimal(150000),
+      cuentaId: "pesos",
+      cuentaDestinoId: "usd",
+      montoDestino: new Decimal(100),
     });
-    const [gasto] = await movimientos.listar({
-      desde: "2026-12-01",
-      hasta: "2026-12-31",
+    expect(await guardado()).toMatchObject({
+      dinero: dinero(150000, "ARS"),
+      dineroDestino: dinero(100, "USD"),
     });
-    expect(gasto).toMatchObject({
-      tipo: "gasto",
-      categoriaId: "s",
-      dinero: dinero(12, "USD"),
-      cotizacionMep: new Decimal(1500),
+  });
+
+  it("en la misma moneda llega lo mismo que sale", async () => {
+    const { registrar, guardado } = armar();
+    await registrar({
+      ...comunes,
+      tipo: "transferencia",
+      cuentaId: "pesos",
+      cuentaDestinoId: "otra-pesos",
+      montoDestino: new Decimal(999),
     });
+    expect(await guardado()).toMatchObject({
+      dineroDestino: dinero(12, "ARS"),
+    });
+  });
+
+  it("entre monedas pide cuánto llegó", async () => {
+    const { registrar } = armar();
+    await expect(
+      registrar({
+        ...comunes,
+        tipo: "transferencia",
+        cuentaId: "pesos",
+        cuentaDestinoId: "usd",
+      }),
+    ).rejects.toThrow(RangeError);
   });
 
   it("rechaza una cuenta que no existe", async () => {
     const { registrar } = armar();
     await expect(
-      registrar({
-        cuentaId: "otra",
-        categoriaId: "s",
-        monto: new Decimal(1),
-        fecha: "2026-12-18",
-      }),
+      registrar({ ...comunes, tipo: "gasto", cuentaId: "x", categoriaId: "s" }),
     ).rejects.toThrow(RangeError);
   });
 });

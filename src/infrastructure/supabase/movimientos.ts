@@ -90,6 +90,10 @@ export class MovimientosSupabase implements RepositorioMovimientos {
       .throwOnError();
   }
 
+  async borrar(id: string): Promise<void> {
+    await this.cliente.from("movimientos").delete().eq("id", id).throwOnError();
+  }
+
   async listar({ desde, hasta }: RangoFechas): Promise<Movimiento[]> {
     const { data } = await this.cliente
       .from("movimientos")

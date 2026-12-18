@@ -40,6 +40,10 @@ export class MovimientosEnMemoria implements RepositorioMovimientos {
     this.porId.set(movimiento.id, movimiento);
   }
 
+  async borrar(id: string) {
+    this.porId.delete(id);
+  }
+
   async listar({ desde, hasta }: RangoFechas) {
     return [...this.porId.values()]
       .filter(({ fecha }) => fecha >= desde && fecha <= hasta)
