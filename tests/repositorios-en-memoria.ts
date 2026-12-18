@@ -1,4 +1,5 @@
 import Decimal from "decimal.js";
+import type { Categoria } from "@/domain/categoria";
 import type { Cuenta } from "@/domain/cuenta";
 import type { Movimiento } from "@/domain/movimiento";
 import type { RangoFechas } from "@/domain/puertos/broker";
@@ -7,6 +8,7 @@ import {
   type ProveedorCotizaciones,
 } from "@/domain/puertos/cotizaciones";
 import type {
+  LectorCategorias,
   RepositorioCuentas,
   RepositorioMovimientos,
 } from "@/domain/puertos/repositorios";
@@ -20,6 +22,14 @@ export class CuentasEnMemoria implements RepositorioCuentas {
 
   async crear(cuenta: Cuenta) {
     this.cuentas.push(cuenta);
+  }
+}
+
+export class CategoriasEnMemoria implements LectorCategorias {
+  constructor(private readonly categorias: Categoria[] = []) {}
+
+  async listar() {
+    return [...this.categorias];
   }
 }
 

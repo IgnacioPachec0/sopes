@@ -2,6 +2,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { dinero } from "@/domain/dinero";
 import type { Movimiento } from "@/domain/movimiento";
+import { CategoriasSupabase } from "@/infrastructure/supabase/categorias";
 import { AutenticacionSupabase } from "@/infrastructure/supabase/autenticacion";
 import { CotizacionesSupabase } from "@/infrastructure/supabase/cotizaciones";
 import { CuentasSupabase } from "@/infrastructure/supabase/cuentas";
@@ -117,6 +118,24 @@ it("guarda y lee cuentas y movimientos sin perder precisión", async () => {
   await expect(
     new MovimientosSupabase(beto).guardar({ ...gasto, nota: "robado" }),
   ).rejects.toThrow();
+});
+
+it("cada usuario lee solo sus categorías, ordenadas", async () => {
+  const deAna = await new CategoriasSupabase(ana).listar();
+  const deBeto = await new CategoriasSupabase(beto).listar();
+  expect(deAna.map((c) => c.nombre)).toEqual([
+    "Auto",
+    "Delivery",
+    "Otros",
+    "Salidas",
+    "Salud",
+    "Servicios",
+    "Sueldo",
+    "Supermercado",
+    "Suscripciones",
+  ]);
+  const idsDeAna = new Set(deAna.map((c) => c.id));
+  expect(deBeto.some((c) => idsDeAna.has(c.id))).toBe(false);
 });
 
 it("lee la última cotización MEP", async () => {
