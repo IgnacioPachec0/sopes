@@ -118,6 +118,15 @@ it("guarda y lee cuentas y movimientos sin perder precisión", async () => {
   await expect(
     new MovimientosSupabase(beto).guardar({ ...gasto, nota: "robado" }),
   ).rejects.toThrow();
+
+  // Deshacer: Beto no puede borrar lo de Ana; Ana sí.
+  await new MovimientosSupabase(beto).borrar(gasto.id);
+  expect(await movimientos.listar(RANGO)).toHaveLength(2);
+  await movimientos.borrar(gasto.id);
+  await movimientos.borrar(gasto.id); // otra vez: no falla
+  expect(await movimientos.listar(RANGO)).toEqual([
+    { ...transferencia, cotizacionMep: undefined },
+  ]);
 });
 
 it("cada usuario lee solo sus categorías, ordenadas", async () => {

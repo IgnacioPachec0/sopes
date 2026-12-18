@@ -2,7 +2,7 @@
 
 import { refresh } from "next/cache";
 import { leerMonto } from "@/domain/dinero";
-import { fechaEnArgentina } from "@/domain/fecha";
+import { esFechaValida, fechaEnArgentina } from "@/domain/fecha";
 import { crearContainer } from "@/infrastructure/container";
 
 /** Lo que el sheet necesita, en texto plano para cruzar al navegador. */
@@ -36,44 +36,91 @@ export async function datosParaCargar(): Promise<DatosSheet> {
   }
 }
 
-export interface EstadoGasto {
-  /** El id del gasto recién guardado. */
-  guardado?: string;
+export type TipoCarga = "gasto" | "ingreso" | "transferencia";
+
+export interface EstadoCarga {
+  /** El movimiento recién guardado, para poder deshacerlo. */
+  guardado?: { id: string; tipo: TipoCarga };
   error?: string;
 }
 
 const texto = (valor: FormDataEntryValue | null) =>
   typeof valor === "string" ? valor.trim() : "";
 
-export async function guardarGasto(
-  _previo: EstadoGasto,
-  datos: FormData,
-): Promise<EstadoGasto> {
-  const cuentaId = texto(datos.get("cuenta"));
-  const categoriaId = texto(datos.get("categoria"));
-  let monto;
+/** Un monto positivo, o undefined si no se escribió uno válido. */
+function montoPositivo(valor: string) {
   try {
-    monto = leerMonto(texto(datos.get("monto")));
+    const monto = leerMonto(valor);
+    return monto.greaterThan(0) ? monto : undefined;
   } catch {
-    return { error: "Ingresá un monto." };
+    return undefined;
   }
-  if (!monto.greaterThan(0)) return { error: "Ingresá un monto." };
-  if (!cuentaId) return { error: "Elegí de qué cuenta salió." };
-  if (!categoriaId) return { error: "Elegí una categoría." };
+}
+
+export async function guardarMovimiento(
+  _previo: EstadoCarga,
+  datos: FormData,
+): Promise<EstadoCarga> {
+  const tipo = texto(datos.get("tipo")) as TipoCarga;
+  const cuentaId = texto(datos.get("cuenta"));
+  const fecha = texto(datos.get("fecha"));
+  const nota = texto(datos.get("nota")).slice(0, 140);
+  const monto = montoPositivo(texto(datos.get("monto")));
+
+  if (!["gasto", "ingreso", "transferencia"].includes(tipo)) return {};
+  if (!monto) return { error: "Ingresá un monto." };
+  if (!cuentaId) return { error: "Elegí una cuenta." };
+  if (!esFechaValida(fecha) || fecha > fechaEnArgentina(new Date())) {
+    return { error: "Elegí una fecha de hoy para atrás." };
+  }
 
   const container = await crearContainer();
   try {
-    const gasto = await container.registrarGasto({
-      cuentaId,
-      categoriaId,
-      monto,
-      fecha: fechaEnArgentina(new Date()),
-    });
+    let movimiento;
+    if (tipo === "transferencia") {
+      const cuentaDestinoId = texto(datos.get("destino"));
+      if (!cuentaDestinoId || cuentaDestinoId === cuentaId) {
+        return { error: "Elegí otra cuenta de destino." };
+      }
+      movimiento = await container.registrarCarga({
+        tipo,
+        cuentaId,
+        cuentaDestinoId,
+        monto,
+        montoDestino: montoPositivo(texto(datos.get("montoDestino"))),
+        fecha,
+        nota,
+      });
+    } else {
+      const categoriaId = texto(datos.get("categoria"));
+      if (!categoriaId) return { error: "Elegí una categoría." };
+      movimiento = await container.registrarCarga({
+        tipo,
+        cuentaId,
+        categoriaId,
+        monto,
+        fecha,
+        nota,
+      });
+    }
     refresh();
-    return { guardado: gasto.id };
+    return { guardado: { id: movimiento.id, tipo } };
   } catch (error) {
     if (error instanceof RangeError) return { error: error.message };
-    container.logger.error("guardar_gasto_fallo", { error });
-    return { error: "No pudimos guardar el gasto. Probá de nuevo." };
+    container.logger.error("guardar_movimiento_fallo", { error });
+    return { error: "No pudimos guardarlo. Probá de nuevo." };
+  }
+}
+
+/** "Deshacer" del aviso de guardado. */
+export async function deshacerMovimiento(id: string): Promise<boolean> {
+  const container = await crearContainer();
+  try {
+    await container.deshacerMovimiento(id);
+    refresh();
+    return true;
+  } catch (error) {
+    container.logger.error("deshacer_movimiento_fallo", { error });
+    return false;
   }
 }

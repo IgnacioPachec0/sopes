@@ -23,6 +23,8 @@ export interface LectorCategorias {
 export interface EscritorMovimientos {
   /** Idempotente por `id`: se puede reintentar sin duplicar. */
   guardar(movimiento: Movimiento): Promise<void>;
+  /** Para "Deshacer". No falla si ya no existe. */
+  borrar(id: string): Promise<void>;
 }
 
 export interface RepositorioMovimientos extends EscritorMovimientos {
