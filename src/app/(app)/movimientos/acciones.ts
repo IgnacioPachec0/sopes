@@ -112,15 +112,15 @@ export async function guardarMovimiento(
   }
 }
 
-/** "Deshacer" del aviso de guardado. */
-export async function deshacerMovimiento(id: string): Promise<boolean> {
+/** Para "Deshacer" del aviso de guardado y "Borrar" del detalle. */
+export async function borrarMovimiento(id: string): Promise<boolean> {
   const container = await crearContainer();
   try {
-    await container.deshacerMovimiento(id);
+    await container.borrarMovimiento(id);
     refresh();
     return true;
   } catch (error) {
-    container.logger.error("deshacer_movimiento_fallo", { error });
+    container.logger.error("borrar_movimiento_fallo", { error });
     return false;
   }
 }

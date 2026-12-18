@@ -4,6 +4,7 @@ import { calcularPatrimonio } from "@/application/calcular-patrimonio";
 import { crearCuenta } from "@/application/crear-cuenta";
 import { pedirCodigo, verificarCodigo } from "@/application/ingreso";
 import { listarCuentas } from "@/application/listar-cuentas";
+import { listarMovimientos } from "@/application/listar-movimientos";
 import { prepararCarga } from "@/application/preparar-carga";
 import { registrarCarga } from "@/application/registrar-carga";
 import { registrarMovimiento } from "@/application/registrar-movimiento";
@@ -86,6 +87,48 @@ describe("listarCuentas", () => {
     const resumen = await armar()();
     expect(resumen.liquidez).toHaveLength(2);
     expect(resumen.totalLiquido).toBeUndefined();
+  });
+});
+
+describe("listarMovimientos", () => {
+  const mov = (id: string, fecha: string) => ({
+    id,
+    cuentaId: "c",
+    tipo: "gasto" as const,
+    dinero: dinero(100, "ARS"),
+    fecha,
+    nota: "",
+  });
+
+  it("trae solo los del mes pedido, del más nuevo al más viejo", async () => {
+    const movimientos = new MovimientosEnMemoria();
+    for (const m of [
+      mov("nov", "2026-11-30"),
+      mov("d1", "2026-12-01"),
+      mov("d31", "2026-12-31"),
+      mov("ene", "2027-01-01"),
+    ])
+      await movimientos.guardar(m);
+    const listar = listarMovimientos({
+      movimientos,
+      cuentas: new CuentasEnMemoria(),
+      categorias: new CategoriasEnMemoria([{ id: "k", nombre: "Auto" }]),
+      cotizaciones: new CotizacionesEnMemoria("1200"),
+    });
+    const resultado = await listar("2026-12");
+    expect(resultado.movimientos.map((m) => m.id)).toEqual(["d31", "d1"]);
+    expect(resultado.categorias).toHaveLength(1);
+    expect(resultado.mep).toEqual(new Decimal(1200));
+  });
+
+  it("funciona sin cotización", async () => {
+    const listar = listarMovimientos({
+      movimientos: new MovimientosEnMemoria(),
+      cuentas: new CuentasEnMemoria(),
+      categorias: new CategoriasEnMemoria(),
+      cotizaciones: new CotizacionesEnMemoria(),
+    });
+    expect((await listar("2026-12")).mep).toBeUndefined();
   });
 });
 
