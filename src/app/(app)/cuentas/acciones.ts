@@ -54,3 +54,20 @@ export async function agregarCuenta(
     return { error: "No pudimos guardar la cuenta. Probá de nuevo." };
   }
 }
+
+/** Archiva (o desarchiva) una cuenta. Devuelve el error a mostrar, si hubo. */
+export async function archivar(
+  id: string,
+  archivada: boolean,
+): Promise<{ error?: string }> {
+  const container = await crearContainer();
+  try {
+    await container.archivarCuenta(id, archivada);
+    refresh();
+    return {};
+  } catch (error) {
+    if (error instanceof RangeError) return { error: error.message };
+    container.logger.error("archivar_cuenta_fallo", { error });
+    return { error: "No pudimos cambiarla. Probá de nuevo." };
+  }
+}

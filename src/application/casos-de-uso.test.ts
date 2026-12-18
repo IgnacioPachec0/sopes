@@ -1,5 +1,6 @@
 import Decimal from "decimal.js";
 import { describe, expect, it, vi } from "vitest";
+import { archivarCuenta } from "@/application/archivar-cuenta";
 import { calcularPatrimonio } from "@/application/calcular-patrimonio";
 import { crearCuenta } from "@/application/crear-cuenta";
 import { editarCarga } from "@/application/editar-carga";
@@ -398,6 +399,76 @@ describe("guardarPlantilla", () => {
         categoriaId: "s",
       }),
     ).rejects.toThrow(RangeError);
+  });
+});
+
+describe("archivar cuentas", () => {
+  const vacia = {
+    id: "v",
+    nombre: "Vieja",
+    tipo: "banco" as const,
+    saldo: dinero(0, "ARS"),
+  };
+  const conPlata = {
+    ...vacia,
+    id: "c",
+    nombre: "Caja",
+    saldo: dinero(5, "USD"),
+  };
+
+  it("archiva una cuenta en cero y la saca de la carga, no del listado", async () => {
+    const cuentas = new CuentasEnMemoria([vacia, conPlata]);
+    await archivarCuenta({ cuentas })("v", true);
+    const carga = await prepararCarga({
+      cuentas,
+      categorias: new CategoriasEnMemoria(),
+      plantillas: new PlantillasEnMemoria([
+        {
+          id: "p",
+          nombre: "x",
+          tipo: "gasto",
+          cuentaId: "v",
+          moneda: "ARS",
+          categoriaId: "s",
+        },
+      ]),
+      cotizaciones: new CotizacionesEnMemoria(),
+    })();
+    expect(carga.cuentas.map((c) => c.id)).toEqual(["c"]);
+    expect(carga.plantillas).toEqual([]);
+    const resumen = await listarCuentas({
+      cuentas,
+      cotizaciones: new CotizacionesEnMemoria(),
+    })();
+    expect(resumen.liquidez.map((c) => c.id)).toEqual(["c"]);
+    expect(resumen.archivadas.map((c) => c.id)).toEqual(["v"]);
+
+    await archivarCuenta({ cuentas })("v", false);
+    expect((await cuentas.listar()).every((c) => !c.archivada)).toBe(true);
+  });
+
+  it("no archiva una cuenta con plata", async () => {
+    const cuentas = new CuentasEnMemoria([conPlata]);
+    await expect(archivarCuenta({ cuentas })("c", true)).rejects.toThrow(
+      "dejala en cero",
+    );
+  });
+
+  it("no deja cargar en una cuenta archivada", async () => {
+    const cuentas = new CuentasEnMemoria([{ ...vacia, archivada: true }]);
+    const registrar = registrarCarga({
+      cuentas,
+      registrarMovimiento: async (d) => ({ ...d, id: "m" }) as never,
+    });
+    await expect(
+      registrar({
+        tipo: "gasto",
+        cuentaId: "v",
+        categoriaId: "s",
+        monto: new Decimal(1),
+        fecha: "2026-12-18",
+      }),
+    ).rejects.toThrow("archivada");
   });
 });
 

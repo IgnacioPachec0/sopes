@@ -13,6 +13,8 @@ import {
 import type { LectorCuentas } from "@/domain/puertos/repositorios";
 
 export interface ResumenCuentas extends Record<GrupoCuentas, Cuenta[]> {
+  /** Aparte y al final: ya no se usan, pero su historia queda. */
+  archivadas: Cuenta[];
   /** La liquidez diaria en USD al MEP. Falta si no hay cotización. */
   totalLiquido?: Dinero;
   /** Para mostrar cada saldo en la otra moneda. */
@@ -32,13 +34,18 @@ export function listarCuentas(deps: {
         throw error;
       }),
     ]);
-    const grupos = agruparCuentas(cuentas);
+    const grupos = agruparCuentas(cuentas.filter((c) => !c.archivada));
     const totalLiquido = mep
       ? patrimonioEnUsd(
           grupos.liquidez.map((c) => c.saldo),
           mep,
         )
       : undefined;
-    return { ...grupos, totalLiquido, mep };
+    return {
+      ...grupos,
+      archivadas: cuentas.filter((c) => c.archivada),
+      totalLiquido,
+      mep,
+    };
   };
 }

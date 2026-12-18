@@ -1,3 +1,4 @@
+import { archivarCuenta } from "@/application/archivar-cuenta";
 import { calcularPatrimonio } from "@/application/calcular-patrimonio";
 import { crearCuenta } from "@/application/crear-cuenta";
 import { editarCarga } from "@/application/editar-carga";
@@ -63,6 +64,7 @@ export async function crearContainer() {
     verificarCodigo: verificarCodigo(ingreso),
     cerrarSesion: () => autenticacion.cerrarSesion(),
     crearCuenta: crearCuenta({ cuentas, generarId }),
+    archivarCuenta: archivarCuenta({ cuentas }),
     listarCuentas: listarCuentas({ cuentas, cotizaciones }),
     registrarMovimiento: registrar,
     registrarCarga: registrarCarga({

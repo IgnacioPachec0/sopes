@@ -31,6 +31,11 @@ export function armarMovimiento(
   const monedaDe = (id: string) => {
     const cuenta = cuentas.find((c) => c.id === id);
     if (!cuenta) throw new RangeError("Esa cuenta ya no existe.");
+    if (cuenta.archivada) {
+      throw new RangeError(
+        `${cuenta.nombre} está archivada. Desarchivala en Cuentas para usarla.`,
+      );
+    }
     return cuenta.saldo.moneda;
   };
   const { cuentaId, monto, fecha, nota = "" } = datos;

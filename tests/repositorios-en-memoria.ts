@@ -21,7 +21,7 @@ import type {
 } from "@/domain/puertos/repositorios";
 
 export class CuentasEnMemoria implements RepositorioCuentas {
-  constructor(private readonly cuentas: Cuenta[] = []) {}
+  constructor(private cuentas: Cuenta[] = []) {}
 
   async listar() {
     return [...this.cuentas];
@@ -29,6 +29,15 @@ export class CuentasEnMemoria implements RepositorioCuentas {
 
   async crear(cuenta: Cuenta) {
     this.cuentas.push(cuenta);
+  }
+
+  async archivar(id: string, archivada: boolean) {
+    this.cuentas = this.cuentas.map((c) => {
+      if (c.id !== id) return c;
+      const copia = { ...c };
+      delete copia.archivada;
+      return archivada ? { ...copia, archivada: true } : copia;
+    });
   }
 }
 

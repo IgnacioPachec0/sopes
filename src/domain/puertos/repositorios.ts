@@ -8,13 +8,15 @@ import type { MovimientoBroker, RangoFechas } from "@/domain/puertos/broker";
 // Los repositorios ya están limitados al usuario de la sesión.
 
 export interface LectorCuentas {
-  /** Cada cuenta con su saldo actual. */
+  /** Cada cuenta con su saldo actual, también las archivadas. */
   listar(): Promise<Cuenta[]>;
 }
 
 export interface RepositorioCuentas extends LectorCuentas {
   /** Da de alta una cuenta cuyo saldo inicial es `cuenta.saldo`. */
   crear(cuenta: Cuenta): Promise<void>;
+  /** Archiva o desarchiva. No falla si ya estaba así. */
+  archivar(id: string, archivada: boolean): Promise<void>;
 }
 
 export interface LectorCategorias {
