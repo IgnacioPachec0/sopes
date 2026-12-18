@@ -492,7 +492,7 @@
   },
   // Los proyectos en la nube. Solo lo que difiere de local; lo demás sale de
   // arriba. La CLI elige el bloque por project_id (no es secreto), según el
-  // proyecto linkeado o --project-ref. Los secretos vienen del entorno:
+  // proyecto linkeado o --remote=<id>. Los secretos vienen del entorno:
   // SMTP_USER y SMTP_PASS (ver .env.example). Los dos bloques son iguales salvo
   // el proyecto y la URL, para que dev se comporte como producción.
   "remotes": {

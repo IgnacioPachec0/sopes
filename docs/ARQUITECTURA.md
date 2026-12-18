@@ -60,7 +60,7 @@ Si faltan los de Vault, el cron no hace nada.
 | local  | `npm run dev`             | `supabase start`       | Desarrollo y tests         |
 
 - Vercel deploya solo con cada push; las variables de cada Supabase están en Vercel, separadas por entorno (Production y Preview). Ningún valor está en el repo.
-- La auth de cada proyecto en la nube sale de `remotes` en `supabase/config.jsonc` y se aplica con `npx supabase config push --project-ref <id>`.
+- La auth de cada proyecto en la nube sale de `remotes` en `supabase/config.jsonc` y se aplica con `npx supabase config push`. La CLI queda linkeada a dev; para producción, `--remote=cjaphmoozmivmbxldobe`.
 - Una migración nueva va primero a dev (`npx supabase db push` con dev linkeado) y, cuando anda, a producción.
 - Cada proyecto tiene sus propios secretos de Edge Function y de Vault (ver Cotizaciones); no se comparten.
 - `main` está protegida: solo entra por PR con el CI en verde.
