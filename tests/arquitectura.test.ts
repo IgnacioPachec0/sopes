@@ -99,42 +99,75 @@ describe("arquitectura", () => {
     ]);
   });
 
-  it("las Edge Functions solo alcanzan código que corre en Deno", () => {
-    // Lo que importa una Edge Function desde src/, y todo lo que eso importa.
-    const PERMITIDO = [/^@\//, /^decimal\.js$/, /^zod$/];
-    const funciones = fileURLToPath(
-      new URL("../supabase/functions", import.meta.url),
-    );
-    const pendientes = readdirSync(funciones)
-      .map((f) => path.join(funciones, f, "index.ts"))
-      .filter((a) => {
-        try {
-          readFileSync(a);
-          return true;
-        } catch {
-          return false;
-        }
-      });
+  // Deno no completa extensiones: cada "@/…" que alcanza una Edge Function
+  // tiene que estar en el import map de su deno.json, apuntando al .ts.
+  const FUNCIONES = fileURLToPath(
+    new URL("../supabase/functions", import.meta.url),
+  );
+  const conDenoJson = readdirSync(FUNCIONES).filter((f) => {
+    try {
+      readFileSync(path.join(FUNCIONES, f, "deno.json"));
+      return true;
+    } catch {
+      return false;
+    }
+  });
+
+  /** Lo que alcanza una Edge Function en src/, y los imports de afuera. */
+  function alcanzado(funcion: string) {
+    const pendientes = [path.join(FUNCIONES, funcion, "index.ts")];
     const vistos = new Set<string>();
-    const malos: string[] = [];
+    const deSrc = new Set<string>();
+    const externos: string[] = [];
     while (pendientes.length) {
       const archivo = pendientes.pop()!;
       if (vistos.has(archivo)) continue;
       vistos.add(archivo);
-      const enSrc = archivo.startsWith(SRC);
-      for (const i of ts
-        .preProcessFile(readFileSync(archivo, "utf8"), true, true)
-        .importedFiles.map((f) => f.fileName)) {
+      for (const { fileName: i } of ts.preProcessFile(
+        readFileSync(archivo, "utf8"),
+        true,
+        true,
+      ).importedFiles) {
         if (i.startsWith("@/")) {
+          deSrc.add(i);
           pendientes.push(path.join(SRC, `${i.slice(2)}.ts`));
         } else if (i.startsWith(".")) {
-          const destino = path.resolve(path.dirname(archivo), i);
-          pendientes.push(destino.endsWith(".ts") ? destino : `${destino}.ts`);
-        } else if (enSrc && !PERMITIDO.some((p) => p.test(i))) {
-          malos.push(`${path.relative(SRC, archivo)} → ${i}`);
+          pendientes.push(path.resolve(path.dirname(archivo), i));
+        } else if (archivo.startsWith(SRC)) {
+          externos.push(`${path.relative(SRC, archivo)} → ${i}`);
         }
       }
     }
-    expect(malos).toEqual([]);
-  });
+    return { deSrc, externos };
+  }
+
+  it.each(conDenoJson)(
+    "%s solo alcanza código que corre en Deno",
+    (funcion) => {
+      const permitidos = [/^decimal\.js$/, /^zod$/];
+      expect(
+        alcanzado(funcion).externos.filter(
+          (e) => !permitidos.some((p) => p.test(e.split(" → ")[1]!)),
+        ),
+      ).toEqual([]);
+    },
+  );
+
+  it.each(conDenoJson)(
+    "el import map de %s cubre todo lo que alcanza de src/",
+    (funcion) => {
+      const { imports } = JSON.parse(
+        readFileSync(path.join(FUNCIONES, funcion, "deno.json"), "utf8"),
+      ) as { imports: Record<string, string> };
+      const mapeados = Object.fromEntries(
+        Object.entries(imports).filter(([k]) => k.startsWith("@/")),
+      );
+      const esperados = Object.fromEntries(
+        [...alcanzado(funcion).deSrc]
+          .sort()
+          .map((i) => [i, `../../../src/${i.slice(2)}.ts`]),
+      );
+      expect(mapeados).toEqual(esperados);
+    },
+  );
 });
