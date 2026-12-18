@@ -5,6 +5,18 @@ const vacioEsFaltante = (valor: unknown) => (valor === "" ? undefined : valor);
 const url = z.preprocess(vacioEsFaltante, z.url({ protocol: /^https?$/ }));
 const texto = z.preprocess(vacioEsFaltante, z.string().min(1));
 
+// "a@x.com, b@x.com" → ["a@x.com", "b@x.com"]
+const emails = z.preprocess(
+  (valor) =>
+    typeof valor === "string"
+      ? valor
+          .split(",")
+          .map((email) => email.trim().toLowerCase())
+          .filter(Boolean)
+      : valor,
+  z.array(z.email()).min(1),
+);
+
 const esquemaPpi = z.object({
   PPI_API_BASE_URL: url,
   PPI_PUBLIC_KEY: texto,
@@ -15,6 +27,7 @@ const esquemaBase = z.object({
   NEXT_PUBLIC_SUPABASE_URL: url,
   NEXT_PUBLIC_SUPABASE_ANON_KEY: texto,
   SUPABASE_SERVICE_ROLE_KEY: texto,
+  EMAILS_PERMITIDOS: emails,
 });
 
 export type Entorno = z.infer<typeof esquemaBase> & {

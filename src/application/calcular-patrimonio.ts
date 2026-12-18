@@ -1,11 +1,11 @@
 import type { Dinero } from "@/domain/dinero";
 import { patrimonioEnUsd } from "@/domain/patrimonio";
 import type { ProveedorCotizaciones } from "@/domain/puertos/cotizaciones";
-import type { RepositorioCuentas } from "@/domain/puertos/repositorios";
+import type { LectorCuentas } from "@/domain/puertos/repositorios";
 
 // TODO: sumar las posiciones de los brokers cuando exista la sincronización.
 export function calcularPatrimonio(deps: {
-  cuentas: RepositorioCuentas;
+  cuentas: LectorCuentas;
   cotizaciones: ProveedorCotizaciones;
 }) {
   return async (): Promise<Dinero> => {

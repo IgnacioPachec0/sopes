@@ -1,9 +1,7 @@
 # Marca
 
-Acá van los SVG de marca de Sopes. Cuando estén, hay que:
+- `companero.svg` y `favicon.svg` son los originales. Todo lo demás se genera: no lo edites a mano.
+- Logos, íconos SVG, banner y muestras: `python3 scripts/brand/generar.py` (necesita `pip install fonttools`).
+- Íconos PNG de la PWA: `node scripts/brand/iconos.mjs`, después de lo anterior.
 
-1. Exportar íconos PNG de 192×192 y 512×512 (más uno "maskable").
-2. Agregarlos en `icons` dentro de `src/app/manifest.webmanifest`.
-3. Agregar `src/app/icon.svg` y `src/app/apple-icon.png`.
-
-Sin esos íconos, Chrome no ofrece instalar la app.
+Los comandos se corren desde la raíz del repo.

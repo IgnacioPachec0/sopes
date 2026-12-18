@@ -1,0 +1,149 @@
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { afterAll, beforeAll, expect, it } from "vitest";
+import { dinero } from "@/domain/dinero";
+import type { Movimiento } from "@/domain/movimiento";
+import { AutenticacionSupabase } from "@/infrastructure/supabase/autenticacion";
+import { CotizacionesSupabase } from "@/infrastructure/supabase/cotizaciones";
+import { CuentasSupabase } from "@/infrastructure/supabase/cuentas";
+import { MovimientosSupabase } from "@/infrastructure/supabase/movimientos";
+
+const { API_URL, PUBLISHABLE_KEY, SECRET_KEY } = process.env as Record<
+  string,
+  string
+>;
+const cliente = (clave: string) =>
+  createClient(API_URL!, clave, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+
+const admin = cliente(SECRET_KEY!);
+const usuarios: string[] = [];
+
+/** Crea un usuario y entra con un código real, sin pasar por el mail. */
+async function entrar(): Promise<SupabaseClient> {
+  const email = `${crypto.randomUUID()}@example.test`;
+  const alta = await admin.auth.admin.createUser({
+    email,
+    email_confirm: true,
+  });
+  if (alta.error) throw alta.error;
+  usuarios.push(alta.data.user.id);
+
+  const link = await admin.auth.admin.generateLink({
+    type: "magiclink",
+    email,
+  });
+  if (link.error) throw link.error;
+  const sesion = cliente(PUBLISHABLE_KEY!);
+  const auth = new AutenticacionSupabase(sesion, admin);
+  expect(await auth.verificarCodigo(email, "00000000")).toBe(false);
+  expect(
+    await auth.verificarCodigo(email, link.data.properties.email_otp),
+  ).toBe(true);
+  return sesion;
+}
+
+let ana: SupabaseClient;
+let beto: SupabaseClient;
+
+beforeAll(async () => {
+  ana = await entrar();
+  beto = await entrar();
+});
+
+afterAll(async () => {
+  for (const id of usuarios) await admin.auth.admin.deleteUser(id);
+});
+
+const RANGO = { desde: "2026-12-01", hasta: "2026-12-31" };
+
+it("guarda y lee cuentas y movimientos sin perder precisión", async () => {
+  const cuentas = new CuentasSupabase(ana);
+  const movimientos = new MovimientosSupabase(ana);
+  const [pesos, dolares] = [crypto.randomUUID(), crypto.randomUUID()];
+  const grande = "1234567890123456.78";
+  await cuentas.crear({
+    id: pesos,
+    nombre: "Pesos",
+    tipo: "banco",
+    saldo: dinero(grande, "ARS"),
+  });
+  await cuentas.crear({
+    id: dolares,
+    nombre: "Dólares",
+    tipo: "efectivo",
+    saldo: dinero(0, "USD"),
+  });
+
+  const gasto: Movimiento = {
+    id: crypto.randomUUID(),
+    tipo: "gasto",
+    cuentaId: pesos,
+    dinero: dinero("0.78", "ARS"),
+    fecha: "2026-12-08",
+    nota: "Café",
+    cotizacionMep: dinero("1662.9001", "ARS").monto,
+  };
+  const transferencia: Movimiento = {
+    id: crypto.randomUUID(),
+    tipo: "transferencia",
+    cuentaId: pesos,
+    dinero: dinero("456", "ARS"),
+    cuentaDestinoId: dolares,
+    dineroDestino: dinero("0.27", "USD"),
+    fecha: "2026-12-07",
+    nota: "",
+  };
+  await movimientos.guardar(gasto);
+  await movimientos.guardar(gasto); // reintento: no duplica
+  await movimientos.guardar(transferencia);
+
+  expect(await movimientos.listar(RANGO)).toEqual([
+    { ...gasto, categoriaId: undefined },
+    { ...transferencia, cotizacionMep: undefined },
+  ]);
+  const saldos = (await cuentas.listar()).map(({ nombre, saldo }) => [
+    nombre,
+    saldo.monto.toFixed(2),
+  ]);
+  expect(saldos).toEqual([
+    ["Dólares", "0.27"],
+    ["Pesos", "1234567890123000.00"],
+  ]);
+
+  expect(await new CuentasSupabase(beto).listar()).toEqual([]);
+  expect(await new MovimientosSupabase(beto).listar(RANGO)).toEqual([]);
+  // Beto no puede pisar un movimiento de Ana aunque conozca su id.
+  await expect(
+    new MovimientosSupabase(beto).guardar({ ...gasto, nota: "robado" }),
+  ).rejects.toThrow();
+});
+
+it("lee la última cotización MEP", async () => {
+  const fila = (venta: string, fecha: Date) => ({
+    tipo: "mep",
+    compra: "1",
+    venta,
+    fuente: crypto.randomUUID(),
+    fecha_hora: fecha.toISOString(),
+  });
+  const ahora = Date.now();
+  await admin
+    .from("cotizaciones")
+    .insert([
+      fila("1700.1234", new Date(ahora)),
+      fila("1600", new Date(ahora - 60_000)),
+    ])
+    .throwOnError();
+  const mep = await new CotizacionesSupabase(ana).obtenerMep();
+  expect(mep.toString()).toBe("1700.1234");
+});
+
+it("el registro público está cerrado", async () => {
+  const anonimo = cliente(PUBLISHABLE_KEY!);
+  const email = `${crypto.randomUUID()}@example.test`;
+  const otp = await anonimo.auth.signInWithOtp({ email });
+  expect(otp.error).not.toBeNull();
+  const alta = await anonimo.auth.signUp({ email, password: "una-clave-1" });
+  expect(alta.error?.code).toBe("signup_disabled");
+});

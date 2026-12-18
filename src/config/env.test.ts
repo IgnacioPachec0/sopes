@@ -5,6 +5,7 @@ const base = {
   NEXT_PUBLIC_SUPABASE_URL: "http://localhost:54321",
   NEXT_PUBLIC_SUPABASE_ANON_KEY: "valor-de-prueba",
   SUPABASE_SERVICE_ROLE_KEY: "valor-de-prueba",
+  EMAILS_PERMITIDOS: "ana@example.test",
 };
 
 describe("leerEntorno", () => {
@@ -23,6 +24,26 @@ describe("leerEntorno", () => {
       /PPI_API_BASE_URL, PPI_PRIVATE_KEY/,
     );
   });
+
+  it("normaliza la lista de emails", () => {
+    const { EMAILS_PERMITIDOS } = leerEntorno({
+      ...base,
+      EMAILS_PERMITIDOS: " Ana@Example.test, beto@example.test,",
+    });
+    expect(EMAILS_PERMITIDOS).toEqual([
+      "ana@example.test",
+      "beto@example.test",
+    ]);
+  });
+
+  it.each(["", " , ", "no-es-un-email"])(
+    "rechaza una lista de emails inválida (%j)",
+    (valor) => {
+      expect(() => leerEntorno({ ...base, EMAILS_PERMITIDOS: valor })).toThrow(
+        "EMAILS_PERMITIDOS",
+      );
+    },
+  );
 
   it("no muestra valores en el error", () => {
     const leer = () =>

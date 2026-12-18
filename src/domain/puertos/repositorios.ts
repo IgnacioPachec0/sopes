@@ -1,13 +1,27 @@
 import type { Cuenta } from "@/domain/cuenta";
 import type { Movimiento } from "@/domain/movimiento";
-import type { MovimientoBroker } from "@/domain/puertos/broker";
+import type { MovimientoBroker, RangoFechas } from "@/domain/puertos/broker";
 
-export interface RepositorioCuentas {
+// Los repositorios ya están limitados al usuario de la sesión.
+
+export interface LectorCuentas {
+  /** Cada cuenta con su saldo actual. */
   listar(): Promise<Cuenta[]>;
 }
 
-export interface RepositorioMovimientos {
+export interface RepositorioCuentas extends LectorCuentas {
+  /** Da de alta una cuenta cuyo saldo inicial es `cuenta.saldo`. */
+  crear(cuenta: Cuenta): Promise<void>;
+}
+
+export interface EscritorMovimientos {
+  /** Idempotente por `id`: se puede reintentar sin duplicar. */
   guardar(movimiento: Movimiento): Promise<void>;
+}
+
+export interface RepositorioMovimientos extends EscritorMovimientos {
+  /** Del más nuevo al más viejo. */
+  listar(rango: RangoFechas): Promise<Movimiento[]>;
 }
 
 export interface RepositorioMovimientosBroker {
