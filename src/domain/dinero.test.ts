@@ -1,5 +1,12 @@
+import Decimal from "decimal.js";
 import { describe, expect, it } from "vitest";
-import { dinero, formatearDinero, leerMonto, sumar } from "@/domain/dinero";
+import {
+  dinero,
+  escribirMonto,
+  formatearDinero,
+  leerMonto,
+  sumar,
+} from "@/domain/dinero";
 
 describe("formatearDinero", () => {
   it.each([
@@ -60,5 +67,22 @@ describe("leerMonto", () => {
 
   it.each(["", "abc", "1,2,3", "1.5e3", "--1", ","])("rechaza %j", (texto) => {
     expect(() => leerMonto(texto)).toThrow(RangeError);
+  });
+});
+
+describe("escribirMonto", () => {
+  it.each([
+    ["1234567.5", "1.234.567,5"],
+    ["-500", "-500"],
+    ["0", "0"],
+    ["999", "999"],
+  ])("escribe %s como %s", (monto, esperado) => {
+    expect(escribirMonto(new Decimal(monto))).toBe(esperado);
+  });
+
+  it("vuelve a leerse igual", () => {
+    expect(leerMonto(escribirMonto(new Decimal("98765.43"))).toFixed()).toBe(
+      "98765.43",
+    );
   });
 });

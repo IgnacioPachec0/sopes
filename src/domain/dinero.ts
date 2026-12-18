@@ -63,3 +63,11 @@ export function leerMonto(texto: string): Decimal {
   }
   return new Decimal(limpio.replace(",", "."));
 }
+
+/** Un monto sin símbolo y con sus decimales tal cual: "1.234,5", "-500". */
+export function escribirMonto(monto: Decimal): string {
+  const [entero = "0", fraccion] = monto.abs().toFixed().split(".");
+  const conMiles = entero.replace(/\B(?=(\d{3})+$)/g, ".");
+  const signo = monto.isNegative() && !monto.isZero() ? "-" : "";
+  return `${signo}${conMiles}${fraccion ? `,${fraccion}` : ""}`;
+}

@@ -1,6 +1,13 @@
 "use client";
 
-import { Plus } from "lucide-react";
+import {
+  Banknote,
+  Landmark,
+  type LucideIcon,
+  Plus,
+  TrendingUp,
+  Wallet,
+} from "lucide-react";
 import { useActionState, useState } from "react";
 import { agregarCuenta, type EstadoAlta } from "@/app/(app)/cuentas/acciones";
 import { Button } from "@/components/ui/button";
@@ -13,14 +20,48 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import type { TipoCuenta } from "@/domain/cuenta";
-import type { Moneda } from "@/domain/dinero";
+import { escribirMonto, leerMonto, type Moneda } from "@/domain/dinero";
 
-const TIPOS: { valor: TipoCuenta; etiqueta: string }[] = [
-  { valor: "banco", etiqueta: "Banco" },
-  { valor: "billetera", etiqueta: "Billetera" },
-  { valor: "efectivo", etiqueta: "Efectivo" },
-  { valor: "inversion", etiqueta: "Broker" },
+const TIPOS: {
+  valor: TipoCuenta;
+  etiqueta: string;
+  ejemplo: string;
+  Icono: LucideIcon;
+}[] = [
+  {
+    valor: "banco",
+    etiqueta: "Banco",
+    ejemplo: "Caja de ahorro",
+    Icono: Landmark,
+  },
+  {
+    valor: "billetera",
+    etiqueta: "Billetera",
+    ejemplo: "Mercado Pago, Ualá",
+    Icono: Wallet,
+  },
+  {
+    valor: "efectivo",
+    etiqueta: "Efectivo",
+    ejemplo: "Billetes en mano",
+    Icono: Banknote,
+  },
+  {
+    valor: "inversion",
+    etiqueta: "Broker",
+    ejemplo: "PPI, IOL",
+    Icono: TrendingUp,
+  },
 ];
+
+/** Al salir del campo, "1234567,5" pasa a "1.234.567,5". Si no se entiende, queda como está. */
+function prolijo(texto: string): string {
+  try {
+    return texto.trim() ? escribirMonto(leerMonto(texto)) : "";
+  } catch {
+    return texto;
+  }
+}
 
 const MONEDAS: { valor: Moneda; etiqueta: string }[] = [
   { valor: "ARS", etiqueta: "Pesos (ARS)" },
@@ -37,6 +78,7 @@ export function AgregarCuenta() {
   const [abierto, setAbierto] = useState(false);
   const [nombre, setNombre] = useState("");
   const [moneda, setMoneda] = useState<Moneda>("ARS");
+  const [saldo, setSaldo] = useState("");
   const [{ error }, accion, guardando] = useActionState(
     async (previo: EstadoAlta, datos: FormData) => {
       const resultado = await agregarCuenta(previo, datos);
@@ -45,6 +87,7 @@ export function AgregarCuenta() {
         setAbierto(false);
         setNombre("");
         setMoneda("ARS");
+        setSaldo("");
       }
       return resultado;
     },
@@ -89,8 +132,8 @@ export function AgregarCuenta() {
 
           <fieldset className="flex flex-col gap-2">
             <legend className={`${ETIQUETA} mb-2`}>Tipo</legend>
-            <div className="flex flex-wrap gap-2">
-              {TIPOS.map(({ valor, etiqueta }, i) => (
+            <div className="grid grid-cols-2 gap-2">
+              {TIPOS.map(({ valor, etiqueta, ejemplo, Icono }, i) => (
                 <label key={valor} className="cursor-pointer">
                   <input
                     type="radio"
@@ -99,8 +142,16 @@ export function AgregarCuenta() {
                     defaultChecked={i === 0}
                     className="peer sr-only"
                   />
-                  <span className="inline-flex h-11 items-center rounded-full border border-borde-fuerte px-4 text-texto-secundario peer-checked:border-marca peer-checked:bg-marca/15 peer-checked:text-texto peer-focus-visible:ring-3 peer-focus-visible:ring-marca/50">
-                    {etiqueta}
+                  <span className="flex min-h-16 items-center gap-3 rounded-lg border border-borde-fuerte bg-superficie px-3 py-2 transition-colors peer-checked:border-marca peer-checked:bg-marca/10 peer-focus-visible:ring-3 peer-focus-visible:ring-marca/50 [&_svg]:text-texto-terciario peer-checked:[&_svg]:text-marca">
+                    <Icono aria-hidden className="size-5 shrink-0" />
+                    <span className="min-w-0">
+                      <span className="block font-semibold text-texto">
+                        {etiqueta}
+                      </span>
+                      <span className="block truncate tipo-caption text-texto-terciario">
+                        {ejemplo}
+                      </span>
+                    </span>
                   </span>
                 </label>
               ))}
@@ -142,12 +193,20 @@ export function AgregarCuenta() {
               <input
                 id="saldo"
                 name="saldo"
+                value={saldo}
+                onChange={(e) => setSaldo(e.target.value)}
+                onBlur={() => setSaldo(prolijo(saldo))}
                 inputMode="decimal"
                 placeholder="0"
                 autoComplete="off"
+                aria-describedby="ayuda-saldo"
                 className={`${CAMPO} tabular-nums ${moneda === "ARS" ? "pl-9" : "pl-14"}`}
               />
             </div>
+            <p id="ayuda-saldo" className="tipo-caption text-texto-terciario">
+              Lo que tiene hoy la cuenta. Después se actualiza sola con tus
+              movimientos.
+            </p>
           </div>
 
           {error && (
