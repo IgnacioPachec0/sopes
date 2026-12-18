@@ -6,6 +6,7 @@ import { editarCarga } from "@/application/editar-carga";
 import { pedirCodigo, verificarCodigo } from "@/application/ingreso";
 import { listarCuentas } from "@/application/listar-cuentas";
 import { listarMovimientos } from "@/application/listar-movimientos";
+import { guardarPlantilla } from "@/application/plantillas";
 import { prepararCarga } from "@/application/preparar-carga";
 import { prepararInicio } from "@/application/preparar-inicio";
 import { definirPresupuestos } from "@/application/presupuestos";
@@ -21,6 +22,7 @@ import {
   CotizacionesEnMemoria,
   CuentasEnMemoria,
   MovimientosEnMemoria,
+  PlantillasEnMemoria,
   PresupuestosEnMemoria,
 } from "../../tests/repositorios-en-memoria";
 
@@ -347,6 +349,58 @@ describe("editarCarga", () => {
   });
 });
 
+describe("guardarPlantilla", () => {
+  const dolares = {
+    id: "u",
+    nombre: "Caja USD",
+    tipo: "efectivo" as const,
+    saldo: dinero(0, "USD"),
+  };
+  const armar = () => {
+    const plantillas = new PlantillasEnMemoria();
+    const guardar = guardarPlantilla({
+      plantillas,
+      cuentas: new CuentasEnMemoria([dolares]),
+      generarId: () => "p1",
+    });
+    return { plantillas, guardar };
+  };
+
+  it("toma la moneda de la cuenta", async () => {
+    const { plantillas, guardar } = armar();
+    await guardar({
+      nombre: "Netflix",
+      tipo: "gasto",
+      cuentaId: "u",
+      categoriaId: "sus",
+      montoSugerido: new Decimal("9.99"),
+    });
+    expect(await plantillas.listar()).toEqual([
+      {
+        id: "p1",
+        nombre: "Netflix",
+        tipo: "gasto",
+        cuentaId: "u",
+        moneda: "USD",
+        categoriaId: "sus",
+        montoSugerido: new Decimal("9.99"),
+      },
+    ]);
+  });
+
+  it("no guarda un atajo de una cuenta que no existe", async () => {
+    const { guardar } = armar();
+    await expect(
+      guardar({
+        nombre: "x",
+        tipo: "gasto",
+        cuentaId: "nada",
+        categoriaId: "s",
+      }),
+    ).rejects.toThrow(RangeError);
+  });
+});
+
 describe("prepararCarga", () => {
   const caja = {
     id: "1",
@@ -355,10 +409,19 @@ describe("prepararCarga", () => {
     saldo: dinero(5000, "ARS"),
   };
   const super_ = { id: "s", nombre: "Supermercado" };
+  const cafe = {
+    id: "p",
+    nombre: "Café",
+    tipo: "gasto" as const,
+    cuentaId: "1",
+    moneda: "ARS" as const,
+    categoriaId: "s",
+  };
   const armar = (mep?: string) =>
     prepararCarga({
       cuentas: new CuentasEnMemoria([caja]),
       categorias: new CategoriasEnMemoria([super_]),
+      plantillas: new PlantillasEnMemoria([cafe]),
       cotizaciones: new CotizacionesEnMemoria(mep),
     });
 
@@ -366,6 +429,7 @@ describe("prepararCarga", () => {
     expect(await armar("1500")()).toEqual({
       cuentas: [caja],
       categorias: [super_],
+      plantillas: [cafe],
       mep: new Decimal(1500),
     });
   });

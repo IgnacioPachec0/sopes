@@ -4,12 +4,22 @@ import { refresh } from "next/cache";
 import type { DatosCarga } from "@/application/registrar-carga";
 import { leerMonto } from "@/domain/dinero";
 import { esFechaValida, fechaEnArgentina } from "@/domain/fecha";
+import { NombreRepetido } from "@/domain/puertos/repositorios";
 import { crearContainer } from "@/infrastructure/container";
 
 /** Lo que el sheet necesita, en texto plano para cruzar al navegador. */
 export interface DatosSheet {
   cuentas: { id: string; nombre: string; moneda: "ARS" | "USD" }[];
   categorias: { id: string; nombre: string }[];
+  plantillas: {
+    id: string;
+    nombre: string;
+    tipo: "gasto" | "ingreso";
+    cuentaId: string;
+    categoriaId: string;
+    /** Como se teclea: "3500,5". */
+    monto?: string;
+  }[];
   mep?: string;
   error?: string;
 }
@@ -17,7 +27,8 @@ export interface DatosSheet {
 export async function datosParaCargar(): Promise<DatosSheet> {
   const container = await crearContainer();
   try {
-    const { cuentas, categorias, mep } = await container.prepararCarga();
+    const { cuentas, categorias, plantillas, mep } =
+      await container.prepararCarga();
     return {
       cuentas: cuentas.map(({ id, nombre, saldo }) => ({
         id,
@@ -25,6 +36,14 @@ export async function datosParaCargar(): Promise<DatosSheet> {
         moneda: saldo.moneda,
       })),
       categorias,
+      plantillas: plantillas.map((p) => ({
+        id: p.id,
+        nombre: p.nombre,
+        tipo: p.tipo,
+        cuentaId: p.cuentaId,
+        categoriaId: p.categoriaId,
+        monto: p.montoSugerido?.toFixed().replace(".", ","),
+      })),
       mep: mep?.toString(),
     };
   } catch (error) {
@@ -32,6 +51,7 @@ export async function datosParaCargar(): Promise<DatosSheet> {
     return {
       cuentas: [],
       categorias: [],
+      plantillas: [],
       error: "No pudimos traer tus cuentas. Cerrá y probá de nuevo.",
     };
   }
@@ -41,7 +61,13 @@ export type TipoCarga = "gasto" | "ingreso" | "transferencia";
 
 export interface EstadoCarga {
   /** El movimiento recién guardado, para poder deshacerlo. */
-  guardado?: { id: string; tipo: TipoCarga; editado: boolean };
+  guardado?: {
+    id: string;
+    tipo: TipoCarga;
+    editado: boolean;
+    /** Si se pidió guardarlo también como atajo: si se pudo, o por qué no. */
+    atajo?: { ok: true } | { ok: false; error: string };
+  };
   error?: string;
 }
 
@@ -108,8 +134,33 @@ export async function guardarMovimiento(
         nota,
       });
     }
+    // El atajo es un extra: si falla, el movimiento igual queda guardado.
+    let atajo: NonNullable<EstadoCarga["guardado"]>["atajo"];
+    if (!id && tipo !== "transferencia" && datos.get("atajo") === "on") {
+      try {
+        await container.guardarPlantilla({
+          nombre: texto(datos.get("nombreAtajo")),
+          tipo,
+          cuentaId,
+          categoriaId: texto(datos.get("categoria")),
+          montoSugerido:
+            datos.get("recordarMonto") === "on" ? monto : undefined,
+        });
+        atajo = { ok: true };
+      } catch (error) {
+        const conocido =
+          error instanceof RangeError || error instanceof NombreRepetido;
+        if (!conocido) container.logger.error("guardar_atajo_fallo", { error });
+        atajo = {
+          ok: false,
+          error: conocido ? error.message : "No pudimos guardar el atajo.",
+        };
+      }
+    }
     refresh();
-    return { guardado: { id: movimiento.id, tipo, editado: Boolean(id) } };
+    return {
+      guardado: { id: movimiento.id, tipo, editado: Boolean(id), atajo },
+    };
   } catch (error) {
     if (error instanceof RangeError) return { error: error.message };
     container.logger.error("guardar_movimiento_fallo", { error });
@@ -126,6 +177,18 @@ export async function borrarMovimiento(id: string): Promise<boolean> {
     return true;
   } catch (error) {
     container.logger.error("borrar_movimiento_fallo", { error });
+    return false;
+  }
+}
+
+/** Quita un atajo. Los movimientos que se cargaron con él quedan. */
+export async function borrarPlantilla(id: string): Promise<boolean> {
+  const container = await crearContainer();
+  try {
+    await container.borrarPlantilla(id);
+    return true;
+  } catch (error) {
+    container.logger.error("borrar_atajo_fallo", { error });
     return false;
   }
 }

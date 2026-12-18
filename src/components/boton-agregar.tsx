@@ -42,9 +42,16 @@ export function BotonAgregar() {
     empezar(async () => setDatos(await datosParaCargar()));
   };
 
-  const alGuardar = ({ id, tipo }: Guardado) => {
+  const alGuardar = ({ id, tipo, atajo }: Guardado, conAtajo?: string) => {
     setAbierto(false);
-    avisar(LISTO[tipo], () => deshacer(id));
+    const texto = conAtajo
+      ? `Listo, ${conAtajo} cargado`
+      : atajo?.ok
+        ? `${LISTO[tipo]} y atajo creado`
+        : atajo
+          ? `${LISTO[tipo]}. El atajo no: ${atajo.error.charAt(0).toLowerCase()}${atajo.error.slice(1)}`
+          : LISTO[tipo];
+    avisar(texto, () => deshacer(id));
   };
 
   const deshacer = (id: string) =>
