@@ -4,6 +4,7 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { dinero } from "@/domain/dinero";
 import { NombreRepetido } from "@/domain/puertos/repositorios";
 import type { Movimiento } from "@/domain/movimiento";
+import { CarterasSupabase } from "@/infrastructure/supabase/carteras";
 import { CategoriasSupabase } from "@/infrastructure/supabase/categorias";
 import { AutenticacionSupabase } from "@/infrastructure/supabase/autenticacion";
 import { ConexionesBrokerSupabase } from "@/infrastructure/supabase/conexiones-broker";
@@ -341,6 +342,14 @@ it("el worker lee las claves, guarda la foto sin duplicar y marca las rechazadas
     { resultado: "ok", movimientos: 0 },
   ]);
   expect((await ana.from("posiciones_broker").select()).data).toEqual([]);
+
+  const [cartera] = await new CarterasSupabase(beto).listar();
+  expect(cartera?.posiciones[0]?.precio).toEqual(dinero("7500.123456", "ARS"));
+  expect(cartera?.saldos).toEqual([
+    { dinero: dinero("1500.25", "ARS"), plazoDias: 0 },
+  ]);
+  expect(cartera?.actualizadaEn).toEqual(expect.any(String));
+  expect(await new CarterasSupabase(ana).listar()).toEqual([]);
 
   // La sesión de un usuario no puede pedir las claves de todos.
   const ajenas = await ana.rpc("credenciales_para_sincronizar");

@@ -89,6 +89,7 @@ describe("PpiAdapter", () => {
     expect(ggal).toEqual({
       ticker: "GGAL",
       descripcion: "Grupo Financiero Galicia",
+      clase: "ACCIONES",
       cantidad: new Decimal(320),
       precio: dinero(7500, "ARS"),
       valuacion: dinero(2400000, "ARS"),

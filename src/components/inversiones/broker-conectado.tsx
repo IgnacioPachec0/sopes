@@ -1,10 +1,5 @@
-"use client";
-
 import { CircleAlert, CircleCheck } from "lucide-react";
-import { useTransition } from "react";
-import { desconectar } from "@/app/(app)/inversiones/acciones";
-import { avisar } from "@/components/avisos";
-import { Button } from "@/components/ui/button";
+import { DesconectarBroker } from "@/components/inversiones/desconectar-broker";
 
 /** La conexión ya hecha: su estado y cómo desconectarla. */
 export function BrokerConectado({
@@ -20,7 +15,6 @@ export function BrokerConectado({
   /** "18 dic", ya formateado. */
   desde: string;
 }) {
-  const [desconectando, empezar] = useTransition();
   const Icono = rechazada ? CircleAlert : CircleCheck;
 
   return (
@@ -44,19 +38,9 @@ export function BrokerConectado({
           ? "Desconectala y cargá las claves nuevas."
           : "Tus posiciones van a aparecer acá cuando termine la primera sincronización."}
       </p>
-      <Button
-        variant="ghost"
-        className="mt-3 -ml-2 h-11 px-2 text-texto-secundario"
-        disabled={desconectando}
-        onClick={() =>
-          empezar(async () => {
-            const { error } = await desconectar(brokerId);
-            avisar(error ?? `${nombre} quedó desconectado`);
-          })
-        }
-      >
-        {desconectando ? "Desconectando…" : `Desconectar ${nombre}`}
-      </Button>
+      <div className="mt-3">
+        <DesconectarBroker brokerId={brokerId} nombre={nombre} />
+      </div>
     </section>
   );
 }

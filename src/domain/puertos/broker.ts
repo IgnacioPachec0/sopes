@@ -10,6 +10,8 @@ export interface Saldo {
 export interface Posicion {
   ticker: string;
   descripcion: string;
+  /** El tipo de activo como lo agrupa el broker ("Acciones", "CEDEARS"). */
+  clase?: string;
   cantidad: Decimal;
   precio: Dinero;
   valuacion: Dinero;

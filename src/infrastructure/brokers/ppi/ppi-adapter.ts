@@ -75,7 +75,12 @@ const esquemaInstrumento = z.object({
 
 const esquemaTenencias = z.object({
   groupedInstruments: z
-    .array(z.object({ instruments: z.array(esquemaInstrumento).nullish() }))
+    .array(
+      z.object({
+        name: z.string().nullish(),
+        instruments: z.array(esquemaInstrumento).nullish(),
+      }),
+    )
     .nullish(),
 });
 
@@ -277,6 +282,7 @@ export class PpiAdapter implements BrokerAdapter {
           posiciones.push({
             ticker: i.ticker,
             descripcion: i.description ?? i.ticker,
+            ...(grupo.name ? { clase: grupo.name } : {}),
             cantidad,
             precio: dinero(precio, moneda),
             valuacion: dinero(valuacion, moneda),

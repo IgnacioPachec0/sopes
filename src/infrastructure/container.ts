@@ -4,6 +4,7 @@ import { calcularPatrimonio } from "@/application/calcular-patrimonio";
 import { crearCuenta } from "@/application/crear-cuenta";
 import { editarCarga } from "@/application/editar-carga";
 import { pedirCodigo, verificarCodigo } from "@/application/ingreso";
+import { prepararInversiones } from "@/application/preparar-inversiones";
 import { listarCuentas } from "@/application/listar-cuentas";
 import { listarMovimientos } from "@/application/listar-movimientos";
 import { guardarPlantilla } from "@/application/plantillas";
@@ -22,6 +23,7 @@ import {
   clienteAdmin,
   clienteDeSesion,
 } from "@/infrastructure/supabase/clientes";
+import { CarterasSupabase } from "@/infrastructure/supabase/carteras";
 import { CategoriasSupabase } from "@/infrastructure/supabase/categorias";
 import { ConexionesBrokerSupabase } from "@/infrastructure/supabase/conexiones-broker";
 import { CotizacionesSupabase } from "@/infrastructure/supabase/cotizaciones";
@@ -62,6 +64,7 @@ export async function crearContainer() {
   const presupuestos = new PresupuestosSupabase(cliente);
   const plantillas = new PlantillasSupabase(cliente);
   const conexiones = new ConexionesBrokerSupabase(cliente);
+  const carteras = new CarterasSupabase(cliente);
   const autenticacion = new AutenticacionSupabase(cliente, clienteAdmin());
   const registrar = registrarMovimiento({
     movimientos,
@@ -111,6 +114,12 @@ export async function crearContainer() {
       categorias,
       movimientos,
       presupuestos,
+      cotizaciones,
+      carteras,
+    }),
+    prepararInversiones: prepararInversiones({
+      conexiones,
+      carteras,
       cotizaciones,
     }),
     definirPresupuestos: definirPresupuestos({ presupuestos }),

@@ -14,6 +14,8 @@ import { definirPresupuestos } from "@/application/presupuestos";
 import { registrarCarga } from "@/application/registrar-carga";
 import { registrarMovimiento } from "@/application/registrar-movimiento";
 import { sincronizarBrokers } from "@/application/sincronizar-brokers";
+import { prepararInversiones } from "@/application/preparar-inversiones";
+import type { Cartera } from "@/domain/cartera";
 import {
   CredencialesRechazadas,
   conectarBroker,
@@ -149,6 +151,61 @@ describe("listarMovimientos", () => {
   });
 });
 
+const sinCarteras = { listar: async () => [] };
+const carteraPpi: Cartera = {
+  broker: "ppi",
+  posiciones: [
+    {
+      ticker: "AL30",
+      descripcion: "Bono AL30",
+      clase: "BONOS",
+      cantidad: new Decimal(10),
+      precio: dinero(1, "USD"),
+      valuacion: dinero(10, "USD"),
+    },
+  ],
+  saldos: [{ dinero: dinero(1000, "ARS"), plazoDias: 0 }],
+  actualizadaEn: "2026-12-18T15:00:00Z",
+  ultimoIntento: { resultado: "ok", terminadoEn: "2026-12-18T15:00:00Z" },
+};
+const sinSincronizar: Cartera = {
+  broker: "otro",
+  posiciones: [],
+  saldos: [],
+  ultimoIntento: { resultado: "error", terminadoEn: "2026-12-18T15:00:00Z" },
+};
+
+describe("prepararInversiones", () => {
+  const conexion = (broker: string) => ({
+    broker,
+    estado: "activa" as const,
+    conectadaEn: "2026-12-18T12:00:00Z",
+  });
+
+  it("arma cada broker conectado con su total y su distribución", async () => {
+    const datos = await prepararInversiones({
+      conexiones: { listar: async () => [conexion("ppi"), conexion("otro")] },
+      carteras: { listar: async () => [carteraPpi, sinSincronizar] },
+      cotizaciones: new CotizacionesEnMemoria("1000"),
+    })();
+    const [ppi, otro] = datos.brokers;
+    expect(ppi?.total).toEqual(dinero(11, "USD"));
+    expect(ppi?.distribucion?.map((d) => d.clase)).toEqual(["Bonos", "Cash"]);
+    expect(otro?.cartera).toBeUndefined();
+    expect(otro?.total).toBeUndefined();
+  });
+
+  it("sin MEP muestra la cartera pero no el total", async () => {
+    const datos = await prepararInversiones({
+      conexiones: { listar: async () => [conexion("ppi")] },
+      carteras: { listar: async () => [carteraPpi] },
+      cotizaciones: new CotizacionesEnMemoria(),
+    })();
+    expect(datos.brokers[0]?.cartera?.posiciones).toHaveLength(1);
+    expect(datos.brokers[0]?.total).toBeUndefined();
+  });
+});
+
 describe("prepararInicio", () => {
   const caja = {
     id: "c",
@@ -179,6 +236,7 @@ describe("prepararInicio", () => {
       movimientos,
       presupuestos: new PresupuestosEnMemoria(),
       cotizaciones: new CotizacionesEnMemoria("1000"),
+      carteras: sinCarteras,
     })("2026-12-18");
     expect(inicio.patrimonio?.total).toEqual(dinero(5, "USD"));
     expect(inicio.patrimonio?.liquido).toEqual(dinero(2, "USD"));
@@ -196,6 +254,26 @@ describe("prepararInicio", () => {
     expect(inicio.movimientosDelMes).toHaveLength(1);
   });
 
+  it("suma la cartera sincronizada a lo invertido y al cierre de este mes", async () => {
+    const inicio = await prepararInicio({
+      cuentas: new CuentasEnMemoria([caja, ppi]),
+      categorias: new CategoriasEnMemoria(),
+      movimientos: new MovimientosEnMemoria(),
+      presupuestos: new PresupuestosEnMemoria(),
+      cotizaciones: new CotizacionesEnMemoria("1000"),
+      carteras: { listar: async () => [carteraPpi, sinSincronizar] },
+    })("2026-12-18");
+    // 2 + 3 de cuentas, más 10 en posiciones y 1 en pesos sin invertir.
+    expect(inicio.patrimonio?.total).toEqual(dinero(16, "USD"));
+    expect(inicio.patrimonio?.invertido).toEqual(dinero(14, "USD"));
+    expect(inicio.patrimonio?.evolucion.at(-1)?.total).toEqual(
+      dinero(16, "USD"),
+    );
+    expect(inicio.patrimonio?.evolucion.at(-2)?.total).toEqual(
+      dinero(5, "USD"),
+    );
+  });
+
   it("sin cotización devuelve las cuentas, sin patrimonio", async () => {
     const inicio = await prepararInicio({
       cuentas: new CuentasEnMemoria([caja]),
@@ -203,6 +281,7 @@ describe("prepararInicio", () => {
       movimientos: new MovimientosEnMemoria(),
       presupuestos: new PresupuestosEnMemoria(),
       cotizaciones: new CotizacionesEnMemoria(),
+      carteras: sinCarteras,
     })("2026-12-18");
     expect(inicio.cuentas).toHaveLength(1);
     expect(inicio.patrimonio).toBeUndefined();
@@ -233,6 +312,7 @@ describe("presupuestos", () => {
         { categoriaId: "d", mes: "2026-12", montoUsd: new Decimal(80) },
       ]),
       cotizaciones: new CotizacionesEnMemoria(),
+      carteras: sinCarteras,
     })("2026-12-18");
     expect(
       inicio.presupuestos.map((p) => [
