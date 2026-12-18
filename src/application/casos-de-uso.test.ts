@@ -13,12 +13,16 @@ import { prepararInicio } from "@/application/preparar-inicio";
 import { definirPresupuestos } from "@/application/presupuestos";
 import { registrarCarga } from "@/application/registrar-carga";
 import { registrarMovimiento } from "@/application/registrar-movimiento";
-import { sincronizarMovimientos } from "@/application/sincronizar-movimientos";
+import { sincronizarBrokers } from "@/application/sincronizar-brokers";
 import {
   CredencialesRechazadas,
   conectarBroker,
 } from "@/application/conectar-broker";
 import type { Credenciales, FabricaBroker } from "@/domain/puertos/broker";
+import type {
+  ConexionParaSincronizar,
+  FotoBroker,
+} from "@/domain/puertos/repositorios";
 import { RegistroBrokers } from "@/infrastructure/brokers/registro";
 import { dinero } from "@/domain/dinero";
 import type { DatosMovimiento } from "@/domain/movimiento";
@@ -767,22 +771,89 @@ describe("ingreso", () => {
   });
 });
 
-describe("sincronizarMovimientos", () => {
-  it("guarda los movimientos del broker bajo su id", async () => {
-    const llamadas: [string, string[]][] = [];
-    const sincronizar = sincronizarMovimientos({
-      broker: new BrokerEnMemoria(),
-      movimientos: {
-        guardarTodos: async (id, ms) =>
-          void llamadas.push([id, ms.map((m) => m.idExterno)]),
+describe("sincronizarBrokers", () => {
+  const RANGO = { desde: "2026-12-01", hasta: "2026-12-31" };
+  const conexion = (usuarioId: string, broker = "en-memoria") => ({
+    usuarioId,
+    broker,
+    credenciales: { clave: usuarioId },
+  });
+
+  const preparar = (
+    conexiones: ConexionParaSincronizar[],
+    comportamiento: (usuario: string) => "ok" | "rechaza" | "explota",
+  ) => {
+    const guardadas: [string, string, FotoBroker][] = [];
+    const fallos: [string, string, { rechazada: boolean; error: string }][] =
+      [];
+    const fabrica: FabricaBroker = {
+      id: "en-memoria",
+      nombre: "En memoria",
+      campos: [{ clave: "clave", etiqueta: "Clave" }],
+      crear: ({ clave = "" }) => {
+        const broker = new BrokerEnMemoria();
+        broker.validarCredenciales = async () =>
+          comportamiento(clave) !== "rechaza";
+        if (comportamiento(clave) === "explota") {
+          broker.obtenerPosiciones = async () => {
+            throw new TypeError("respuesta rara con datos privados");
+          };
+        }
+        return broker;
+      },
+    };
+    const sincronizar = sincronizarBrokers({
+      brokers: new RegistroBrokers([fabrica]),
+      sync: {
+        conexionesActivas: async () => conexiones,
+        guardar: async (u, b, foto) => void guardadas.push([u, b, foto]),
+        registrarFallo: async (u, b, f) => void fallos.push([u, b, f]),
       },
     });
-    const cantidad = await sincronizar({
-      desde: "2026-12-01",
-      hasta: "2026-12-31",
+    return { sincronizar, guardadas, fallos };
+  };
+
+  it("guarda la foto de cada usuario con los movimientos del rango", async () => {
+    const { sincronizar, guardadas } = preparar([conexion("ana")], () => "ok");
+    expect(await sincronizar(RANGO)).toEqual({
+      ok: 1,
+      rechazadas: 0,
+      errores: 0,
     });
-    expect(cantidad).toBe(1);
-    expect(llamadas).toEqual([["en-memoria", ["2"]]]);
+    const [[usuario, broker, foto]] = guardadas as [
+      [string, string, FotoBroker],
+    ];
+    expect([usuario, broker]).toEqual(["ana", "en-memoria"]);
+    expect(foto.saldos).toHaveLength(1);
+    expect(foto.posiciones.map((p) => p.ticker)).toEqual(["AL30"]);
+    expect(foto.movimientos.map((m) => m.idExterno)).toEqual(["2"]);
+  });
+
+  it("un usuario que falla no frena a los demás, y no guarda datos del error", async () => {
+    const { sincronizar, guardadas, fallos } = preparar(
+      [
+        conexion("ana"),
+        conexion("beto"),
+        conexion("caro"),
+        conexion("dani", "otro"),
+      ],
+      (u) => (u === "ana" ? "rechaza" : u === "beto" ? "explota" : "ok"),
+    );
+    expect(await sincronizar(RANGO)).toEqual({
+      ok: 1,
+      rechazadas: 1,
+      errores: 2,
+    });
+    expect(guardadas.map(([u]) => u)).toEqual(["caro"]);
+    expect(fallos).toEqual([
+      [
+        "ana",
+        "en-memoria",
+        { rechazada: true, error: "credenciales_rechazadas" },
+      ],
+      ["beto", "en-memoria", { rechazada: false, error: "TypeError" }],
+      ["dani", "otro", { rechazada: false, error: "broker_desconocido" }],
+    ]);
   });
 });
 

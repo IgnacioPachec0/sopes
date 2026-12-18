@@ -12,6 +12,7 @@ import { CuentasSupabase } from "@/infrastructure/supabase/cuentas";
 import { MovimientosSupabase } from "@/infrastructure/supabase/movimientos";
 import { PlantillasSupabase } from "@/infrastructure/supabase/plantillas";
 import { PresupuestosSupabase } from "@/infrastructure/supabase/presupuestos";
+import { SyncBrokersSupabase } from "@/infrastructure/supabase/sync-brokers";
 
 const { API_URL, PUBLISHABLE_KEY, SECRET_KEY } = process.env as Record<
   string,
@@ -277,6 +278,84 @@ it("guarda las claves de un broker sin poder volver a leerlas", async () => {
 
   await conexiones.desconectar("ppi");
   expect(await conexiones.listar()).toEqual([]);
+});
+
+it("el worker lee las claves, guarda la foto sin duplicar y marca las rechazadas", async () => {
+  await new ConexionesBrokerSupabase(beto).guardar("ppi", { apiKey: "k" });
+  const sync = new SyncBrokersSupabase({
+    supabaseUrl: API_URL!,
+    serviceRoleKey: SECRET_KEY!,
+  });
+  const propia = (await sync.conexionesActivas()).find(
+    (c) => c.credenciales.apiKey === "k",
+  );
+  expect(propia?.broker).toBe("ppi");
+  const usuario = propia!.usuarioId;
+
+  const foto = {
+    saldos: [{ dinero: dinero("1500.25", "ARS"), plazoDias: 0 }],
+    posiciones: [
+      {
+        ticker: "GGAL",
+        descripcion: "Galicia",
+        cantidad: new Decimal("320"),
+        precio: dinero("7500.123456", "ARS"),
+        valuacion: dinero("2400039.5", "ARS"),
+      },
+    ],
+    movimientos: [
+      {
+        idExterno: "m1",
+        fecha: "2026-12-02",
+        tipo: "compra" as const,
+        descripcion: "Compra GGAL",
+        ticker: "GGAL",
+        cantidad: new Decimal(32),
+        monto: new Decimal("-240000"),
+        moneda: "ARS" as const,
+      },
+    ],
+  };
+  await sync.guardar(usuario, "ppi", foto);
+  await sync.guardar(usuario, "ppi", foto);
+
+  const posiciones = await beto
+    .from("posiciones_broker")
+    .select("ticker, precio::text")
+    .throwOnError();
+  expect(posiciones.data).toEqual([
+    { ticker: "GGAL", precio: "7500.12345600" },
+  ]);
+  const movimientos = await beto
+    .from("movimientos_broker")
+    .select("id_externo")
+    .throwOnError();
+  expect(movimientos.data).toHaveLength(1);
+  const corridas = await beto
+    .from("sync_runs")
+    .select("resultado, movimientos")
+    .order("id")
+    .throwOnError();
+  expect(corridas.data).toEqual([
+    { resultado: "ok", movimientos: 1 },
+    { resultado: "ok", movimientos: 0 },
+  ]);
+  expect((await ana.from("posiciones_broker").select()).data).toEqual([]);
+
+  // La sesión de un usuario no puede pedir las claves de todos.
+  const ajenas = await ana.rpc("credenciales_para_sincronizar");
+  expect(ajenas.error?.code).toBe("42501");
+
+  await sync.registrarFallo(usuario, "ppi", {
+    rechazada: true,
+    error: "credenciales_rechazadas",
+  });
+  expect(await new ConexionesBrokerSupabase(beto).listar()).toEqual([
+    { broker: "ppi", estado: "rechazada", conectadaEn: expect.any(String) },
+  ]);
+  expect(
+    (await sync.conexionesActivas()).some((c) => c.usuarioId === usuario),
+  ).toBe(false);
 });
 
 it("el registro público está cerrado", async () => {

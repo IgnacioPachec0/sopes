@@ -67,6 +67,18 @@ Nunca pasan por variables de entorno. Las variables de PPI configuran a la app, 
 | `PPI_AUTHORIZED_CLIENT` | Identifica al programa que se conecta (cabecera `AuthorizedClient`)                                        |
 | `PPI_CLIENT_KEY`        | Su clave de cliente (cabecera `ClientKey`); cambia entre sandbox y producción                              |
 
+### Sincronización (sync-brokers)
+
+`pg_cron` llama a la Edge Function `sync-brokers` cada 15 minutos de 11 a 17 h (lunes a viernes) y al cierre, a las 17:30. La función reusa el código de `src/` con el import map de su `deno.json`: el mismo `PpiAdapter` que valida las claves. Por eso todo lo que alcanza una Edge Function tiene que correr en Deno (lo revisa `tests/arquitectura.test.ts`).
+
+Por cada conexión activa trae saldos, posiciones y los movimientos de los últimos 30 días, y los guarda con `guardar_sync_broker`: saldos y posiciones se reemplazan, los movimientos se suman sin duplicar y queda una fila en `sync_runs`. Si el broker rechaza las claves, la conexión pasa a `rechazada` y no se reintenta hasta que el usuario las cargue de nuevo.
+
+| Dónde                    | Nombre                                                        | Qué es                           |
+| ------------------------ | ------------------------------------------------------------- | -------------------------------- |
+| Secrets de Edge Function | `PPI_API_BASE_URL`, `PPI_AUTHORIZED_CLIENT`, `PPI_CLIENT_KEY` | Los mismos valores que en Vercel |
+| Secrets de Edge Function | `CRON_SECRET`                                                 | El de cotizaciones               |
+| Vault                    | `sync_brokers_url`                                            | URL de la Edge Function          |
+
 ## Entornos
 
 | Rama   | Vercel                    | Supabase               | Para qué                   |

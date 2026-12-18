@@ -6,7 +6,9 @@ import type { Presupuesto } from "@/domain/presupuesto";
 import type {
   Credenciales,
   MovimientoBroker,
+  Posicion,
   RangoFechas,
+  Saldo,
 } from "@/domain/puertos/broker";
 
 // Los repositorios ya están limitados al usuario de la sesión.
@@ -42,14 +44,33 @@ export interface RepositorioMovimientos extends EscritorMovimientos {
   buscar(id: string): Promise<Movimiento | undefined>;
 }
 
-export interface RepositorioMovimientosBroker {
+/** Lo que se trae de un broker en una sincronización. */
+export interface FotoBroker {
+  saldos: Saldo[];
+  posiciones: Posicion[];
+  movimientos: MovimientoBroker[];
+}
+
+export interface ConexionParaSincronizar {
+  usuarioId: string;
+  broker: string;
+  credenciales: Credenciales;
+}
+
+/** Lo que usa el worker, con el service role: ve a todos los usuarios. */
+export interface RepositorioSyncBrokers {
+  /** Las conexiones activas, con sus claves descifradas. */
+  conexionesActivas(): Promise<ConexionParaSincronizar[]>;
   /**
-   * Idempotente: identifica cada movimiento por (brokerId, idExterno), así que
-   * repetir la llamada no duplica nada.
+   * Todo o nada: reemplaza saldos y posiciones, y suma los movimientos sin
+   * duplicar (por `idExterno`). Se puede repetir sin riesgo.
    */
-  guardarTodos(
-    brokerId: string,
-    movimientos: MovimientoBroker[],
+  guardar(usuarioId: string, broker: string, foto: FotoBroker): Promise<void>;
+  /** `rechazada`: el broker ya no acepta las claves. `error`: un código corto. */
+  registrarFallo(
+    usuarioId: string,
+    broker: string,
+    fallo: { rechazada: boolean; error: string },
   ): Promise<void>;
 }
 
