@@ -1,3 +1,5 @@
+import { LogoActivo } from "@/components/inversiones/logo-activo";
+
 export interface FilaPosicion {
   ticker: string;
   descripcion: string;
@@ -27,11 +29,10 @@ export function ListaPosiciones({ filas }: { filas: FilaPosicion[] }) {
       <ul className="divide-y divide-borde overflow-hidden rounded-card border border-borde bg-superficie">
         {filas.map((f) => (
           <li key={f.ticker} className="flex items-center gap-3 px-4 py-3">
-            <span className="flex h-9 w-12 shrink-0 items-center justify-center rounded-lg bg-superficie-elevada font-mono text-xs font-bold text-texto-secundario">
-              {f.ticker.slice(0, 5)}
-            </span>
+            <LogoActivo ticker={f.ticker} />
             <div className="min-w-0 flex-1">
               <p className="truncate font-semibold">{f.descripcion}</p>
+              <p className="sr-only">{f.ticker}</p>
               <p className="tipo-caption text-texto-terciario tabular-nums">
                 {f.cantidad}
               </p>
