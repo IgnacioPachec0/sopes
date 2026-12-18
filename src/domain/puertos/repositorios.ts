@@ -1,3 +1,4 @@
+import type { Categoria } from "@/domain/categoria";
 import type { Cuenta } from "@/domain/cuenta";
 import type { Movimiento } from "@/domain/movimiento";
 import type { MovimientoBroker, RangoFechas } from "@/domain/puertos/broker";
@@ -12,6 +13,11 @@ export interface LectorCuentas {
 export interface RepositorioCuentas extends LectorCuentas {
   /** Da de alta una cuenta cuyo saldo inicial es `cuenta.saldo`. */
   crear(cuenta: Cuenta): Promise<void>;
+}
+
+export interface LectorCategorias {
+  /** Ordenadas por nombre. */
+  listar(): Promise<Categoria[]>;
 }
 
 export interface EscritorMovimientos {

@@ -2,6 +2,8 @@ import { calcularPatrimonio } from "@/application/calcular-patrimonio";
 import { crearCuenta } from "@/application/crear-cuenta";
 import { pedirCodigo, verificarCodigo } from "@/application/ingreso";
 import { listarCuentas } from "@/application/listar-cuentas";
+import { prepararCarga } from "@/application/preparar-carga";
+import { registrarGasto } from "@/application/registrar-gasto";
 import { registrarMovimiento } from "@/application/registrar-movimiento";
 import { entorno } from "@/config/env";
 import type { BrokerAdapter } from "@/domain/puertos/broker";
@@ -12,6 +14,7 @@ import {
   clienteAdmin,
   clienteDeSesion,
 } from "@/infrastructure/supabase/clientes";
+import { CategoriasSupabase } from "@/infrastructure/supabase/categorias";
 import { CotizacionesSupabase } from "@/infrastructure/supabase/cotizaciones";
 import { CuentasSupabase } from "@/infrastructure/supabase/cuentas";
 import { MovimientosSupabase } from "@/infrastructure/supabase/movimientos";
@@ -32,7 +35,13 @@ export async function crearContainer() {
   const cuentas = new CuentasSupabase(cliente);
   const movimientos = new MovimientosSupabase(cliente);
   const cotizaciones = new CotizacionesSupabase(cliente);
+  const categorias = new CategoriasSupabase(cliente);
   const autenticacion = new AutenticacionSupabase(cliente, clienteAdmin());
+  const registrar = registrarMovimiento({
+    movimientos,
+    cotizaciones,
+    generarId,
+  });
   const ingreso = {
     autenticacion,
     emailsPermitidos: entorno().EMAILS_PERMITIDOS,
@@ -46,11 +55,12 @@ export async function crearContainer() {
     cerrarSesion: () => autenticacion.cerrarSesion(),
     crearCuenta: crearCuenta({ cuentas, generarId }),
     listarCuentas: listarCuentas({ cuentas }),
-    registrarMovimiento: registrarMovimiento({
-      movimientos,
-      cotizaciones,
-      generarId,
+    registrarMovimiento: registrar,
+    registrarGasto: registrarGasto({
+      cuentas,
+      registrarMovimiento: registrar,
     }),
+    prepararCarga: prepararCarga({ cuentas, categorias, cotizaciones }),
     calcularPatrimonio: calcularPatrimonio({ cuentas, cotizaciones }),
   };
 }

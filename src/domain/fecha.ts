@@ -7,3 +7,11 @@ export function esFechaValida(fecha: string): boolean {
     instante.toISOString().startsWith(fecha)
   );
 }
+
+/** El día calendario de Argentina en ese instante, como YYYY-MM-DD. */
+export function fechaEnArgentina(instante: Date): string {
+  // en-CA escribe las fechas como YYYY-MM-DD.
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Argentina/Buenos_Aires",
+  }).format(instante);
+}

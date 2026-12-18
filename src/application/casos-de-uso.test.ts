@@ -4,6 +4,8 @@ import { calcularPatrimonio } from "@/application/calcular-patrimonio";
 import { crearCuenta } from "@/application/crear-cuenta";
 import { pedirCodigo, verificarCodigo } from "@/application/ingreso";
 import { listarCuentas } from "@/application/listar-cuentas";
+import { prepararCarga } from "@/application/preparar-carga";
+import { registrarGasto } from "@/application/registrar-gasto";
 import { registrarMovimiento } from "@/application/registrar-movimiento";
 import { sincronizarMovimientos } from "@/application/sincronizar-movimientos";
 import { dinero } from "@/domain/dinero";
@@ -11,6 +13,7 @@ import type { DatosMovimiento } from "@/domain/movimiento";
 import { CotizacionNoDisponible } from "@/domain/puertos/cotizaciones";
 import { BrokerEnMemoria } from "../../tests/broker-en-memoria";
 import {
+  CategoriasEnMemoria,
   CotizacionesEnMemoria,
   CuentasEnMemoria,
   MovimientosEnMemoria,
@@ -64,6 +67,88 @@ describe("listarCuentas", () => {
       cuentas: new CuentasEnMemoria([ppi, caja]),
     });
     expect(await listar()).toEqual({ liquidez: [caja], broker: [ppi] });
+  });
+});
+
+describe("prepararCarga", () => {
+  const caja = {
+    id: "1",
+    nombre: "Caja",
+    tipo: "efectivo" as const,
+    saldo: dinero(5000, "ARS"),
+  };
+  const super_ = { id: "s", nombre: "Supermercado" };
+  const armar = (mep?: string) =>
+    prepararCarga({
+      cuentas: new CuentasEnMemoria([caja]),
+      categorias: new CategoriasEnMemoria([super_]),
+      cotizaciones: new CotizacionesEnMemoria(mep),
+    });
+
+  it("junta cuentas, categorías y el MEP", async () => {
+    expect(await armar("1500")()).toEqual({
+      cuentas: [caja],
+      categorias: [super_],
+      mep: new Decimal(1500),
+    });
+  });
+
+  it("se abre igual si todavía no hay cotización", async () => {
+    expect((await armar()()).mep).toBeUndefined();
+  });
+});
+
+describe("registrarGasto", () => {
+  const armar = () => {
+    const movimientos = new MovimientosEnMemoria();
+    const registrar = registrarGasto({
+      cuentas: new CuentasEnMemoria([
+        {
+          id: "usd",
+          nombre: "Dólares",
+          tipo: "efectivo",
+          saldo: dinero(100, "USD"),
+        },
+      ]),
+      registrarMovimiento: registrarMovimiento({
+        movimientos,
+        cotizaciones: new CotizacionesEnMemoria("1500"),
+        generarId: () => "g1",
+      }),
+    });
+    return { movimientos, registrar };
+  };
+
+  it("usa la moneda de la cuenta", async () => {
+    const { movimientos, registrar } = armar();
+    await registrar({
+      cuentaId: "usd",
+      categoriaId: "s",
+      monto: new Decimal(12),
+      fecha: "2026-12-18",
+    });
+    const [gasto] = await movimientos.listar({
+      desde: "2026-12-01",
+      hasta: "2026-12-31",
+    });
+    expect(gasto).toMatchObject({
+      tipo: "gasto",
+      categoriaId: "s",
+      dinero: dinero(12, "USD"),
+      cotizacionMep: new Decimal(1500),
+    });
+  });
+
+  it("rechaza una cuenta que no existe", async () => {
+    const { registrar } = armar();
+    await expect(
+      registrar({
+        cuentaId: "otra",
+        categoriaId: "s",
+        monto: new Decimal(1),
+        fecha: "2026-12-18",
+      }),
+    ).rejects.toThrow(RangeError);
   });
 });
 
