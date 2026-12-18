@@ -7,7 +7,7 @@ import { DetalleMovimiento } from "@/components/movimientos/detalle-movimiento";
 import { type FilaMovimiento, sinTildes } from "@/components/movimientos/filas";
 import { IconoMovimiento } from "@/components/movimientos/icono-categoria";
 import { Button } from "@/components/ui/button";
-import { formatearDinero } from "@/domain/dinero";
+import { formatearDinero, type Moneda } from "@/domain/dinero";
 import { cn } from "@/lib/utils";
 
 const FILTROS = [
@@ -36,17 +36,17 @@ function agruparPorDia(filas: FilaMovimiento[]): Dia[] {
   return dias;
 }
 
-/** "−USD 54" o "+USD 2.067"; nada si el día no movió plata o falta el MEP. */
-function totalDelDia(filas: FilaMovimiento[]): string | undefined {
-  if (filas.some((f) => f.efectoUsd === undefined)) return undefined;
-  const total = filas.reduce(
-    (suma, f) => suma.plus(f.efectoUsd!),
-    new Decimal(0),
-  );
+/** "−USD 54" o "+$ 64.000"; nada si el día no movió plata o falta el MEP. */
+function totalDelDia(
+  filas: FilaMovimiento[],
+  moneda: Moneda,
+): string | undefined {
+  if (filas.some((f) => f.efecto === undefined)) return undefined;
+  const total = filas.reduce((suma, f) => suma.plus(f.efecto!), new Decimal(0));
   const redondo = total.toDecimalPlaces(0);
   if (redondo.isZero()) return undefined;
   const texto = formatearDinero(
-    { monto: redondo.abs(), moneda: "USD" },
+    { monto: redondo.abs(), moneda },
     { decimales: 0 },
   );
   return `${redondo.isNegative() ? "−" : "+"}${texto}`;
@@ -54,10 +54,13 @@ function totalDelDia(filas: FilaMovimiento[]): string | undefined {
 
 export function ListaMovimientos({
   filas,
+  moneda,
   navegacionMes,
   vacio,
 }: {
   filas: FilaMovimiento[];
+  /** En qué moneda van los totales del día. */
+  moneda: Moneda;
   /** Las flechas del mes; vienen del servidor porque cambian la URL. */
   navegacionMes: ReactNode;
   /** Qué decir si el mes no tiene movimientos. */
@@ -136,7 +139,7 @@ export function ListaMovimientos({
       ) : (
         <>
           {dias.map((dia) => {
-            const total = totalDelDia(dia.filas);
+            const total = totalDelDia(dia.filas, moneda);
             return (
               <section
                 key={dia.fecha}

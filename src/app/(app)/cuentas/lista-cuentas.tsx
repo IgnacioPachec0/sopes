@@ -3,11 +3,15 @@ import { SeccionCuentas } from "@/components/cuentas/seccion-cuentas";
 import { TotalLiquido } from "@/components/cuentas/total-liquido";
 import { EstadoVacio } from "@/components/estado-vacio";
 import { crearContainer } from "@/infrastructure/container";
+import { leerMoneda } from "../preferencias";
 
 /** Lee las cuentas en cada pedido: los saldos tienen que estar al día. */
 export async function ListaCuentas() {
   const { listarCuentas } = await crearContainer();
-  const { liquidez, broker, totalLiquido, mep } = await listarCuentas();
+  const [{ liquidez, broker, totalLiquido, mep }, moneda] = await Promise.all([
+    listarCuentas(),
+    leerMoneda(),
+  ]);
   const sinCuentas = liquidez.length === 0 && broker.length === 0;
 
   return (
@@ -17,6 +21,7 @@ export async function ListaCuentas() {
           total={totalLiquido}
           mep={mep}
           cantidad={liquidez.length}
+          moneda={moneda}
         />
       )}
       <SeccionCuentas

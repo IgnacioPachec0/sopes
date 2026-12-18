@@ -1,5 +1,5 @@
 import Decimal from "decimal.js";
-import type { Dinero } from "@/domain/dinero";
+import type { Dinero, Moneda } from "@/domain/dinero";
 import { esFechaValida } from "@/domain/fecha";
 
 interface Base {
@@ -66,18 +66,20 @@ export function crearMovimiento(datos: Movimiento): Movimiento {
 }
 
 /**
- * Cuánto cambia tu plata, en USD: un gasto resta, un ingreso suma y una
- * transferencia no cuenta (la plata sigue siendo tuya). Usa el MEP del día
- * del movimiento; si no se guardó, el de respaldo. Sin ninguno, `undefined`.
+ * Cuánto cambia tu plata, en la moneda pedida: un gasto resta, un ingreso
+ * suma y una transferencia no cuenta (la plata sigue siendo tuya). Convierte
+ * al MEP del día del movimiento; si no se guardó, al de respaldo. Si hace
+ * falta convertir y no hay ninguno, `undefined`.
  */
-export function efectoEnUsd(
+export function efectoEn(
+  moneda: Moneda,
   m: Movimiento,
   mepDeRespaldo?: Decimal,
 ): Decimal | undefined {
   if (m.tipo === "transferencia") return new Decimal(0);
-  const signo = m.tipo === "gasto" ? -1 : 1;
-  if (m.dinero.moneda === "USD") return m.dinero.monto.times(signo);
+  const conSigno = m.dinero.monto.times(m.tipo === "gasto" ? -1 : 1);
+  if (m.dinero.moneda === moneda) return conSigno;
   const mep = m.cotizacionMep ?? mepDeRespaldo;
   if (!mep?.greaterThan(0)) return undefined;
-  return m.dinero.monto.div(mep).times(signo);
+  return moneda === "USD" ? conSigno.div(mep) : conSigno.times(mep);
 }

@@ -9,6 +9,7 @@ import {
   nombreDelMes,
 } from "@/domain/fecha";
 import { crearContainer } from "@/infrastructure/container";
+import { leerMoneda } from "../preferencias";
 
 const FLECHA =
   "flex size-11 items-center justify-center rounded-full text-texto-secundario transition-colors hover:bg-superficie-elevada";
@@ -28,14 +29,18 @@ export async function MovimientosDelMes({
     typeof pedido === "string" && esMesValido(pedido) && pedido <= esteMes
       ? pedido
       : esteMes;
-  const datos = await listarMovimientos(mes);
+  const [datos, moneda] = await Promise.all([
+    listarMovimientos(mes),
+    leerMoneda(),
+  ]);
   const nombre = nombreDelMes(mes);
   const siguiente = moverMes(mes, 1);
 
   return (
     <ListaMovimientos
       key={mes}
-      filas={aFilas(datos, hoy)}
+      filas={aFilas(datos, hoy, moneda)}
+      moneda={moneda}
       vacio={
         mes === esteMes
           ? "Todavía no cargaste movimientos este mes. Tocá + para sumar el primero."

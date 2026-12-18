@@ -1,7 +1,7 @@
 import type { MovimientosDelMes } from "@/application/listar-movimientos";
-import { type Dinero, formatearDinero } from "@/domain/dinero";
+import { type Dinero, formatearDinero, type Moneda } from "@/domain/dinero";
 import { nombreDelDia } from "@/domain/fecha";
-import { efectoEnUsd, type Movimiento } from "@/domain/movimiento";
+import { efectoEn, type Movimiento } from "@/domain/movimiento";
 import { aOtraMoneda } from "@/domain/patrimonio";
 
 /**
@@ -20,8 +20,8 @@ export interface FilaMovimiento {
   categoria?: string;
   monto: string;
   equivalente?: string;
-  /** En USD y con signo, para el total del día. */
-  efectoUsd?: string;
+  /** En la moneda elegida y con signo, para el total del día. */
+  efecto?: string;
   /** Título, detalle y nota en minúsculas y sin tildes. */
   busqueda: string;
   /** Lo que muestra el detalle, en orden. */
@@ -58,10 +58,14 @@ const fechaLarga = (fecha: string) =>
     timeZone: "UTC",
   }).format(new Date(`${fecha}T12:00:00Z`));
 
-/** `hoy` es la fecha de Argentina (YYYY-MM-DD), para decir "Hoy" y "Ayer". */
+/**
+ * `hoy` es la fecha de Argentina (YYYY-MM-DD), para decir "Hoy" y "Ayer".
+ * `moneda` es la que eligió el usuario para los totales.
+ */
 export function aFilas(
   { movimientos, cuentas, categorias, mep }: MovimientosDelMes,
   hoy: string,
+  moneda: Moneda = "USD",
 ): FilaMovimiento[] {
   const cuenta = new Map(cuentas.map((c) => [c.id, c.nombre]));
   const categoria = new Map(categorias.map((c) => [c.id, c.nombre]));
@@ -125,7 +129,7 @@ export function aFilas(
       categoria: nombreCategoria,
       monto: `${SIGNO[m.tipo]}${monto(m.dinero)}`,
       equivalente: equivalente || undefined,
-      efectoUsd: efectoEnUsd(m, mep)?.toString(),
+      efecto: efectoEn(moneda, m, mep)?.toString(),
       busqueda: sinTildes(`${titulo} ${detalle} ${m.nota}`),
       campos,
     };
