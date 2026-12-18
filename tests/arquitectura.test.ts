@@ -98,4 +98,43 @@ describe("arquitectura", () => {
       path.join("config", "env.ts"),
     ]);
   });
+
+  it("las Edge Functions solo alcanzan código que corre en Deno", () => {
+    // Lo que importa una Edge Function desde src/, y todo lo que eso importa.
+    const PERMITIDO = [/^@\//, /^decimal\.js$/, /^zod$/];
+    const funciones = fileURLToPath(
+      new URL("../supabase/functions", import.meta.url),
+    );
+    const pendientes = readdirSync(funciones)
+      .map((f) => path.join(funciones, f, "index.ts"))
+      .filter((a) => {
+        try {
+          readFileSync(a);
+          return true;
+        } catch {
+          return false;
+        }
+      });
+    const vistos = new Set<string>();
+    const malos: string[] = [];
+    while (pendientes.length) {
+      const archivo = pendientes.pop()!;
+      if (vistos.has(archivo)) continue;
+      vistos.add(archivo);
+      const enSrc = archivo.startsWith(SRC);
+      for (const i of ts
+        .preProcessFile(readFileSync(archivo, "utf8"), true, true)
+        .importedFiles.map((f) => f.fileName)) {
+        if (i.startsWith("@/")) {
+          pendientes.push(path.join(SRC, `${i.slice(2)}.ts`));
+        } else if (i.startsWith(".")) {
+          const destino = path.resolve(path.dirname(archivo), i);
+          pendientes.push(destino.endsWith(".ts") ? destino : `${destino}.ts`);
+        } else if (enSrc && !PERMITIDO.some((p) => p.test(i))) {
+          malos.push(`${path.relative(SRC, archivo)} → ${i}`);
+        }
+      }
+    }
+    expect(malos).toEqual([]);
+  });
 });

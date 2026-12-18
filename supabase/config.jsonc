@@ -441,7 +441,8 @@
 
   "functions": {
     // Se autentica con CRON_SECRET, no con el JWT de un usuario.
-    "sync-cotizaciones": { "verify_jwt": false }
+    "sync-cotizaciones": { "verify_jwt": false },
+    "sync-brokers": { "verify_jwt": false }
   },
 
   "edge_runtime": {
