@@ -284,7 +284,7 @@
 
       "template": {
         "magic_link": {
-          "subject": "Tu código para entrar a Sopes",
+          "subject": "{{ .Token }} es tu código para entrar a Sopes",
           "content_path": "./supabase/templates/codigo.html"
         }
       }
@@ -488,6 +488,39 @@
       // formatted with uppercase keywords, indent 2, max width 180, trailing commas,
       // and column/key alignment. Set to "null" to emit raw, unformatted SQL.
       // "format_options": "{\"keywordCase\":\"upper\",\"indent\":2,\"maxWidth\":180,\"commaStyle\":\"trailing\"}",
+    }
+  },
+  // Producción (el proyecto en la nube). Solo lo que difiere de local; lo demás
+  // sale de arriba. Los valores sensibles o personales vienen del entorno:
+  // SITE_URL, SMTP_USER y SMTP_PASS (ver .env.example). El project_id va fijo
+  // porque la CLI lo usa para elegir este bloque, y no es secreto.
+  "remotes": {
+    "produccion": {
+      "project_id": "cjaphmoozmivmbxldobe",
+      "auth": {
+        "site_url": "env(SITE_URL)",
+        "additional_redirect_urls": [],
+        // Con SMTP propio el tope lo ponemos nosotros: mails por hora.
+        "rate_limit": { "email_sent": 30 },
+        "email": {
+          // En el plan gratis, cambiar la plantilla exige SMTP propio.
+          "smtp": {
+            "enabled": true,
+            "host": "smtp.gmail.com",
+            "port": 587,
+            "user": "env(SMTP_USER)",
+            "pass": "env(SMTP_PASS)",
+            "admin_email": "env(SMTP_USER)",
+            "sender_name": "Sopes"
+          },
+          // Local va rápido para los tests; en producción, un reenvío por minuto.
+          "max_frequency": "1m",
+          "enable_confirmations": true
+        },
+        "mfa": { "totp": { "enroll_enabled": true, "verify_enabled": true } },
+        "sms": { "enable_confirmations": true }
+      },
+      "storage": { "vector": { "enabled": false } }
     }
   }
 }
