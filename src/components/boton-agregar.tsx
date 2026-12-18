@@ -5,7 +5,7 @@ import { useRef, useState, useTransition } from "react";
 import {
   type DatosSheet,
   datosParaCargar,
-  deshacerMovimiento,
+  borrarMovimiento,
   type EstadoCarga,
 } from "@/app/(app)/movimientos/acciones";
 import { CargaRapida } from "@/components/movimientos/carga-rapida";
@@ -62,7 +62,7 @@ export function BotonAgregar() {
 
   const deshacer = (id: string) =>
     empezar(async () => {
-      const ok = await deshacerMovimiento(id);
+      const ok = await borrarMovimiento(id);
       avisar(
         ok ? "Listo, lo deshicimos" : "No pudimos deshacerlo. Probá de nuevo.",
       );

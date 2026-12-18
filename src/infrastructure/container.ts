@@ -2,6 +2,7 @@ import { calcularPatrimonio } from "@/application/calcular-patrimonio";
 import { crearCuenta } from "@/application/crear-cuenta";
 import { pedirCodigo, verificarCodigo } from "@/application/ingreso";
 import { listarCuentas } from "@/application/listar-cuentas";
+import { listarMovimientos } from "@/application/listar-movimientos";
 import { prepararCarga } from "@/application/preparar-carga";
 import { registrarCarga } from "@/application/registrar-carga";
 import { registrarMovimiento } from "@/application/registrar-movimiento";
@@ -60,7 +61,13 @@ export async function crearContainer() {
       cuentas,
       registrarMovimiento: registrar,
     }),
-    deshacerMovimiento: (id: string) => movimientos.borrar(id),
+    listarMovimientos: listarMovimientos({
+      movimientos,
+      cuentas,
+      categorias,
+      cotizaciones,
+    }),
+    borrarMovimiento: (id: string) => movimientos.borrar(id),
     prepararCarga: prepararCarga({ cuentas, categorias, cotizaciones }),
     calcularPatrimonio: calcularPatrimonio({ cuentas, cotizaciones }),
   };

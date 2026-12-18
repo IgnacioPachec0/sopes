@@ -1,4 +1,4 @@
-import type Decimal from "decimal.js";
+import Decimal from "decimal.js";
 import type { Dinero } from "@/domain/dinero";
 import { esFechaValida } from "@/domain/fecha";
 
@@ -63,4 +63,21 @@ export function crearMovimiento(datos: Movimiento): Movimiento {
     }
   }
   return { ...datos, nota: datos.nota.trim() };
+}
+
+/**
+ * Cuánto cambia tu plata, en USD: un gasto resta, un ingreso suma y una
+ * transferencia no cuenta (la plata sigue siendo tuya). Usa el MEP del día
+ * del movimiento; si no se guardó, el de respaldo. Sin ninguno, `undefined`.
+ */
+export function efectoEnUsd(
+  m: Movimiento,
+  mepDeRespaldo?: Decimal,
+): Decimal | undefined {
+  if (m.tipo === "transferencia") return new Decimal(0);
+  const signo = m.tipo === "gasto" ? -1 : 1;
+  if (m.dinero.moneda === "USD") return m.dinero.monto.times(signo);
+  const mep = m.cotizacionMep ?? mepDeRespaldo;
+  if (!mep?.greaterThan(0)) return undefined;
+  return m.dinero.monto.div(mep).times(signo);
 }
