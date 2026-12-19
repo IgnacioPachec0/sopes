@@ -16,6 +16,9 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Todo, menos los archivos estáticos.
-  matcher: ["/((?!_next/static|_next/image|brand/|manifest\\.webmanifest$).*)"],
+  // Todo, menos los archivos estáticos. El service worker y su pantalla "Sin
+  // señal" se piden también sin sesión.
+  matcher: [
+    "/((?!_next/static|_next/image|brand/|manifest\\.webmanifest$|sw\\.js$|sin-senal\\.html$).*)",
+  ],
 };
