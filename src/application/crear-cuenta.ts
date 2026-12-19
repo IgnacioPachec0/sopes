@@ -12,3 +12,21 @@ export function crearCuenta(deps: {
     return cuenta;
   };
 }
+
+/**
+ * Varias cuentas de una, como en la bienvenida. Valida todas antes de guardar
+ * la primera: si una está mal, no se crea ninguna.
+ */
+export function crearCuentas(deps: {
+  cuentas: RepositorioCuentas;
+  generarId: GeneradorId;
+}) {
+  return async (lista: Omit<Cuenta, "id">[]): Promise<Cuenta[]> => {
+    if (lista.length === 0) throw new RangeError("Elegí al menos una cuenta");
+    const cuentas = lista.map((datos) =>
+      validarCuenta({ ...datos, id: deps.generarId() }),
+    );
+    for (const cuenta of cuentas) await deps.cuentas.crear(cuenta);
+    return cuentas;
+  };
+}

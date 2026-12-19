@@ -2,7 +2,7 @@ import { archivarCuenta } from "@/application/archivar-cuenta";
 import { borrarCuenta } from "@/application/borrar-cuenta";
 import { conectarBroker } from "@/application/conectar-broker";
 import { calcularPatrimonio } from "@/application/calcular-patrimonio";
-import { crearCuenta } from "@/application/crear-cuenta";
+import { crearCuenta, crearCuentas } from "@/application/crear-cuenta";
 import { editarCarga } from "@/application/editar-carga";
 import { exportarMovimientos } from "@/application/exportar-movimientos";
 import { pedirCodigo, verificarCodigo } from "@/application/ingreso";
@@ -89,6 +89,7 @@ export async function crearContainer() {
     cerrarSesion: () => autenticacion.cerrarSesion(),
     borrarCuenta: borrarCuenta({ autenticacion }),
     crearCuenta: crearCuenta({ cuentas, generarId }),
+    crearCuentas: crearCuentas({ cuentas, generarId }),
     archivarCuenta: archivarCuenta({ cuentas }),
     listarCuentas: listarCuentas({ cuentas, cotizaciones }),
     registrarMovimiento: registrar,

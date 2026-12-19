@@ -1,13 +1,13 @@
 import type Decimal from "decimal.js";
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { BarraComposicion } from "@/components/inicio/barra-composicion";
 import { GraficoPatrimonio } from "@/components/inicio/grafico-patrimonio";
 import {
   type FilaPresupuesto,
   Presupuestos,
 } from "@/components/inicio/presupuestos";
-import { PrimerUso } from "@/components/inicio/primer-uso";
 import { UltimosMovimientos } from "@/components/inicio/ultimos-movimientos";
 import { BlurFade } from "@/components/magic-ui/blur-fade";
 import { MontoAnimado } from "@/components/monto-animado";
@@ -51,7 +51,8 @@ export async function ContenidoInicio() {
     leerMoneda(),
   ]);
 
-  if (datos.cuentas.length === 0) return <PrimerUso />;
+  // Sin cuentas todavía: la bienvenida de 3 pasos.
+  if (datos.cuentas.length === 0) redirect("/bienvenida");
 
   const { patrimonio, mep } = datos;
   const enMoneda = (usd: Dinero): Dinero =>
