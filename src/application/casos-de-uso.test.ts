@@ -839,6 +839,21 @@ describe("registrarMovimiento", () => {
     ]);
   });
 
+  it("con el id del navegador, reintentar no duplica", async () => {
+    const { movimientos, registrar } = armar("1600");
+    const id = "6f1c1c0e-2b7a-4c1e-9a3b-0d5e8f7a6b4c";
+    await registrar(gasto, id);
+    await registrar(gasto, id);
+    const guardados = await movimientos.listar(RANGO);
+    expect(guardados.map((m) => m.id)).toEqual([id]);
+  });
+
+  it("rechaza un id que no es un UUID", async () => {
+    const { movimientos, registrar } = armar("1600");
+    await expect(registrar(gasto, "otra-cosa")).rejects.toThrow(RangeError);
+    expect(await movimientos.listar(RANGO)).toEqual([]);
+  });
+
   it("guarda igual si todavía no hay cotización", async () => {
     const { movimientos, registrar } = armar();
     await registrar(gasto);

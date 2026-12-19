@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
+import { cola, DATOS_GUARDADOS } from "@/components/movimientos/cola";
 
 /**
  * Registra el service worker (public/sw.js) que deja abrir la app sin señal.
@@ -23,10 +24,14 @@ export function ServiceWorker() {
 
   useEffect(() => {
     // Al llegar al login (cerrar sesión, borrar la cuenta o sesión vencida),
-    // se borran las páginas guardadas: tienen datos personales. El service
+    // se borra todo lo guardado en el celular: tiene datos personales. El service
     // worker hace lo mismo en las navegaciones completas; esto cubre las que
     // hace Next sin recargar.
-    if (pathname !== "/login" || !("caches" in window)) return;
+    if (pathname !== "/login") return;
+    // Lo guardado para cargar sin señal tampoco es del próximo usuario.
+    cola.vaciar();
+    localStorage.removeItem(DATOS_GUARDADOS);
+    if (!("caches" in window)) return;
     caches
       .keys()
       .then((nombres) =>

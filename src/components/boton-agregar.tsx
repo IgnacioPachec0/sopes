@@ -1,6 +1,7 @@
 "use client";
 
 import { Plus } from "lucide-react";
+import { useOffline } from "next/offline";
 import { useState, useTransition } from "react";
 import {
   type DatosSheet,
@@ -10,6 +11,7 @@ import {
 } from "@/app/(app)/movimientos/acciones";
 import { Avisos, avisar } from "@/components/avisos";
 import { CargaRapida } from "@/components/movimientos/carga-rapida";
+import { cola, DATOS_GUARDADOS } from "@/components/movimientos/cola";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -28,22 +30,55 @@ const LISTO: Record<Guardado["tipo"], string> = {
   transferencia: "Listo, transferencia guardada",
 };
 
+function datosGuardados(): DatosSheet | undefined {
+  try {
+    const crudo = localStorage.getItem(DATOS_GUARDADOS);
+    return crudo ? (JSON.parse(crudo) as DatosSheet) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export function BotonAgregar() {
   const [abierto, setAbierto] = useState(false);
   const [datos, setDatos] = useState<DatosSheet>();
   const [, empezar] = useTransition();
+  const offline = useOffline();
 
   // Las cuentas y categorías se piden al abrir, así siempre están al día y
-  // ninguna pantalla paga el costo de traerlas si no se usa el "+".
+  // ninguna pantalla paga el costo de traerlas si no se usa el "+". Sin
+  // señal se usan las de la última vez.
   const cambiar = (abrir: boolean) => {
     setAbierto(abrir);
     if (!abrir) return;
+    const guardados = datosGuardados();
+    if ((offline || !navigator.onLine) && guardados) {
+      setDatos(guardados);
+      return;
+    }
     setDatos(undefined);
-    empezar(async () => setDatos(await datosParaCargar()));
+    empezar(async () => {
+      const nuevos = await datosParaCargar();
+      if (!nuevos.error) {
+        localStorage.setItem(DATOS_GUARDADOS, JSON.stringify(nuevos));
+      }
+      setDatos(nuevos);
+    });
   };
 
-  const alGuardar = ({ id, tipo, atajo }: Guardado, conAtajo?: string) => {
+  const alGuardar = (
+    { id, tipo, atajo, enCola }: Guardado,
+    conAtajo?: string,
+  ) => {
     setAbierto(false);
+    if (enCola) {
+      avisar("Sin señal: quedó en el celular y se manda al volver", () => {
+        // Si todavía no salió, alcanza con sacarlo de la cola.
+        if (cola.pendientes().some((c) => c.id === id)) cola.quitar(id);
+        else deshacer(id);
+      });
+      return;
+    }
     const texto = conAtajo
       ? `Listo, ${conAtajo} cargado`
       : atajo?.ok
