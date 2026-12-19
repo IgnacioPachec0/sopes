@@ -49,7 +49,14 @@ export async function verificarCodigo(
   if (!valido) {
     return { email, error: "El código no es correcto o ya venció." };
   }
-  redirect("/");
+  // Alguien nuevo va directo a la bienvenida. Si pasara por el Inicio, el
+  // navegador se guardaría "Inicio → bienvenida" y, al crear sus cuentas,
+  // volvería a la bienvenida en vez de entrar.
+  const nuevo = await container.tieneCuentas().then(
+    (tiene) => !tiene,
+    () => false,
+  );
+  redirect(nuevo ? "/bienvenida" : "/");
 }
 
 export async function salir(): Promise<void> {

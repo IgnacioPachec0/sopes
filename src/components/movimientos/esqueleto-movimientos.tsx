@@ -3,7 +3,7 @@ const BLOQUE = "animate-pulse rounded bg-superficie-elevada";
 /** Mientras cargan: la misma forma que la lista. */
 export function EsqueletoMovimientos() {
   return (
-    <div aria-busy="true" aria-label="Cargando movimientos">
+    <div role="status" aria-busy="true" aria-label="Cargando movimientos">
       <div className={`mb-3 h-11 rounded-xl ${BLOQUE}`} />
       <div className="mb-4 flex gap-2">
         {[16, 18, 20, 28].map((ancho) => (

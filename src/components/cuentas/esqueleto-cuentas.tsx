@@ -3,7 +3,7 @@ const BLOQUE = "animate-pulse rounded bg-superficie-elevada";
 /** Lo que se ve mientras cargan los saldos: la misma forma que la pantalla. */
 export function EsqueletoCuentas() {
   return (
-    <div aria-busy="true" aria-label="Cargando cuentas">
+    <div role="status" aria-busy="true" aria-label="Cargando cuentas">
       <div className="mb-6 rounded-card border border-borde bg-superficie p-5">
         <div className={`h-3 w-24 ${BLOQUE}`} />
         <div className={`mt-3 h-10 w-44 ${BLOQUE}`} />

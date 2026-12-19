@@ -187,7 +187,14 @@ export function CargaRapida({
   // Teclado físico en la compu: números, coma o punto y borrar.
   useEffect(() => {
     const alTeclear = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement) return;
+      // Solo se ignora si se está escribiendo en un campo (la nota, la
+      // fecha): con el foco en un chip (radio o casilla), los números van
+      // al monto.
+      const escribiendo =
+        e.target instanceof HTMLTextAreaElement ||
+        (e.target instanceof HTMLInputElement &&
+          !["radio", "checkbox"].includes(e.target.type));
+      if (escribiendo) return;
       const tecla: Tecla | undefined = /^\d$/.test(e.key)
         ? (e.key as Tecla)
         : e.key === "," || e.key === "."
@@ -669,14 +676,23 @@ export function CargaRapida({
       )}
 
       <div className="flex flex-col gap-2">
-        <Button type="submit" size="lg" disabled={!!falta || guardando}>
+        <Button
+          type="submit"
+          size="lg"
+          disabled={!!falta || guardando}
+          // El lector de pantalla dice qué falta junto con el botón.
+          aria-describedby={falta ? "falta-para-guardar" : undefined}
+        >
           {guardando
             ? "Guardando…"
             : inicial
               ? "Guardar cambios"
               : `Guardar ${nombreTipo}`}
         </Button>
-        <p className="min-h-4 text-center tipo-caption text-texto-terciario">
+        <p
+          id="falta-para-guardar"
+          className="min-h-4 text-center tipo-caption text-texto-terciario"
+        >
           {falta}
         </p>
       </div>
