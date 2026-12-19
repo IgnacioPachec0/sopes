@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { archivarCuenta } from "@/application/archivar-cuenta";
 import { borrarCuenta } from "@/application/borrar-cuenta";
 import { calcularPatrimonio } from "@/application/calcular-patrimonio";
-import { crearCuenta } from "@/application/crear-cuenta";
+import { crearCuenta, crearCuentas } from "@/application/crear-cuenta";
 import { editarCarga } from "@/application/editar-carga";
 import { exportarMovimientos } from "@/application/exportar-movimientos";
 import { pedirCodigo, verificarCodigo } from "@/application/ingreso";
@@ -67,6 +67,35 @@ describe("crearCuenta", () => {
     await expect(crear({ tipo: "banco", ...datos })).rejects.toThrow(
       RangeError,
     );
+    expect(await cuentas.listar()).toEqual([]);
+  });
+});
+
+describe("crearCuentas", () => {
+  it("crea todas las elegidas", async () => {
+    const cuentas = new CuentasEnMemoria();
+    let n = 0;
+    const crear = crearCuentas({ cuentas, generarId: () => `c${++n}` });
+    await crear([
+      { nombre: "Efectivo", tipo: "efectivo", saldo: dinero(5000, "ARS") },
+      { nombre: "Dólares", tipo: "banco", saldo: dinero(0, "USD") },
+    ]);
+    expect((await cuentas.listar()).map((c) => c.nombre)).toEqual([
+      "Efectivo",
+      "Dólares",
+    ]);
+  });
+
+  it("si una está mal, no crea ninguna", async () => {
+    const cuentas = new CuentasEnMemoria();
+    const crear = crearCuentas({ cuentas, generarId: () => "c" });
+    await expect(
+      crear([
+        { nombre: "Efectivo", tipo: "efectivo", saldo: dinero(1, "ARS") },
+        { nombre: " ", tipo: "banco", saldo: dinero(0, "USD") },
+      ]),
+    ).rejects.toThrow(RangeError);
+    await expect(crear([])).rejects.toThrow(RangeError);
     expect(await cuentas.listar()).toEqual([]);
   });
 });
