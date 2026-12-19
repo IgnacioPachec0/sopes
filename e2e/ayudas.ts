@@ -58,6 +58,11 @@ export async function entrar(page: Page, email: string) {
 export async function sinProblemasDeAccesibilidad(page: Page) {
   // El título llega con la metadata, que se manda en streaming.
   await expect(page).toHaveTitle(/Sopes/);
+  // A mitad de una entrada con fundido, el texto todavía está transparente
+  // y axe lo mide como falta de contraste.
+  await page.waitForFunction(() =>
+    document.getAnimations().every((a) => a.playState !== "running"),
+  );
   const { violations } = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
     .analyze();
