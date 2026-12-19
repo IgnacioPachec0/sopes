@@ -126,8 +126,16 @@ Ningún secreto va en el código ni en git. El CI corre gitleaks sobre todo el h
 
 - [x] **Fase 0:** marca y diseño
 - [x] **Fase 1:** base técnica
-- [ ] **Fase 2:** base de datos, login y cotizaciones MEP
-- [ ] **Fase 3, el MVP:** gastos, cuentas, presupuestos y patrimonio en USD MEP
-- [ ] **Fase 4:** sincronización con PPI
-- [ ] **Fase 5, la versión 1.0:** pulido y exportación a CSV
-- [ ] **Fase 6:** extras a futuro, como ver los valores en términos reales
+- [x] **Fase 2:** base de datos, login y cotizaciones MEP
+- [x] **Fase 3, el MVP:** gastos, cuentas, presupuestos y patrimonio en USD MEP
+- [x] **Fase 4:** sincronización con PPI
+- [ ] **Fase 5, la versión 1.0** (en curso)
+  - [x] Producción en Vercel, Supabase separado para dev y producción, mails con SMTP propio
+  - [x] Exportar los movimientos a CSV
+  - [ ] Borrar la cuenta con todos sus datos y claves
+  - [ ] Bienvenida de 3 pasos con el Compañero
+  - [ ] Funcionar sin señal
+  - [ ] Tests de punta a punta y de accesibilidad
+  - [ ] Migraciones a producción desde el CI
+  - [ ] Dependencias al día, backups, changelog y versión 1.0.0
+- [ ] **Fase 6:** extras a futuro, como tarjetas en cuotas y valores en términos reales
