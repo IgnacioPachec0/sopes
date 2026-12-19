@@ -60,8 +60,15 @@ export async function sinProblemasDeAccesibilidad(page: Page) {
   await expect(page).toHaveTitle(/Sopes/);
   // A mitad de una entrada con fundido, el texto todavía está transparente
   // y axe lo mide como falta de contraste.
+  // Las infinitas (los esqueletos que laten) no cuentan.
   await page.waitForFunction(() =>
-    document.getAnimations().every((a) => a.playState !== "running"),
+    document
+      .getAnimations()
+      .every(
+        (a) =>
+          a.playState !== "running" ||
+          a.effect?.getTiming().iterations === Infinity,
+      ),
   );
   const { violations } = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
