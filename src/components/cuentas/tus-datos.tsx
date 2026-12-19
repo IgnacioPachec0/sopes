@@ -1,4 +1,5 @@
 import { ChevronRight, Download } from "lucide-react";
+import { BorrarMiCuenta } from "@/components/cuentas/borrar-mi-cuenta";
 
 /**
  * Lo que el usuario puede hacer con sus datos. Va al pie de Cuentas, junto a
@@ -38,6 +39,9 @@ export function TusDatos() {
               className="size-4 shrink-0 text-texto-terciario"
             />
           </a>
+        </li>
+        <li>
+          <BorrarMiCuenta />
         </li>
       </ul>
     </section>

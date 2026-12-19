@@ -1,6 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { redirect } from "next/navigation";
 import type { TipoCuenta } from "@/domain/cuenta";
 import { dinero, leerMonto, type Moneda } from "@/domain/dinero";
 import { crearContainer } from "@/infrastructure/container";
@@ -70,4 +71,27 @@ export async function archivar(
     container.logger.error("archivar_cuenta_fallo", { error });
     return { error: "No pudimos cambiarla. Probá de nuevo." };
   }
+}
+
+export interface EstadoBaja {
+  error?: string;
+}
+
+/** Borra la cuenta del usuario y lo manda al login. */
+export async function borrarMiCuenta(
+  _previo: EstadoBaja,
+  datos: FormData,
+): Promise<EstadoBaja> {
+  const container = await crearContainer();
+  let borrada: boolean;
+  try {
+    borrada = await container.borrarCuenta(texto(datos.get("confirmacion")));
+  } catch (error) {
+    container.logger.error("borrar_cuenta_fallo", {
+      tipo: error instanceof Error ? error.name : typeof error,
+    });
+    return { error: "No pudimos borrar tu cuenta. Probá de nuevo." };
+  }
+  if (!borrada) return { error: "Escribí BORRAR para confirmar." };
+  redirect("/login");
 }
