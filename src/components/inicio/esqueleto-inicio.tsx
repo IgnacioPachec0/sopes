@@ -3,7 +3,7 @@ const BLOQUE = "animate-pulse rounded bg-superficie-elevada";
 /** Mientras carga: la forma del Inicio, sin números. */
 export function EsqueletoInicio() {
   return (
-    <div aria-busy="true" aria-label="Cargando el inicio">
+    <div role="status" aria-busy="true" aria-label="Cargando el inicio">
       <div className="rounded-card border border-borde bg-superficie p-5">
         <div className={`h-3 w-28 ${BLOQUE}`} />
         <div className={`mt-4 h-10 w-48 ${BLOQUE}`} />

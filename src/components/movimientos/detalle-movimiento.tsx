@@ -157,6 +157,7 @@ export function DetalleMovimiento({
                   />
                 ) : (
                   <div
+                    role="status"
                     aria-busy="true"
                     aria-label="Cargando"
                     className="mx-4 h-96 animate-pulse rounded-card bg-superficie-elevada"

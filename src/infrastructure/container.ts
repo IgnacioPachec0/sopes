@@ -92,6 +92,7 @@ export async function crearContainer() {
     crearCuentas: crearCuentas({ cuentas, generarId }),
     archivarCuenta: archivarCuenta({ cuentas }),
     listarCuentas: listarCuentas({ cuentas, cotizaciones }),
+    tieneCuentas: async () => (await cuentas.listar()).length > 0,
     registrarMovimiento: registrar,
     registrarCarga: registrarCarga({
       cuentas,
