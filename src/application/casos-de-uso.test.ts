@@ -1,6 +1,7 @@
 import Decimal from "decimal.js";
 import { describe, expect, it, vi } from "vitest";
 import { archivarCuenta } from "@/application/archivar-cuenta";
+import { borrarCuenta } from "@/application/borrar-cuenta";
 import { calcularPatrimonio } from "@/application/calcular-patrimonio";
 import { crearCuenta } from "@/application/crear-cuenta";
 import { editarCarga } from "@/application/editar-carga";
@@ -891,12 +892,43 @@ describe("calcularPatrimonio", () => {
   });
 });
 
+describe("borrarCuenta", () => {
+  const armar = () => {
+    const autenticacion = {
+      enviarCodigo: vi.fn(async () => {}),
+      verificarCodigo: vi.fn(async () => true),
+      cerrarSesion: vi.fn(async () => {}),
+      borrarCuenta: vi.fn(async () => {}),
+    };
+    return { autenticacion, borrar: borrarCuenta({ autenticacion }) };
+  };
+
+  it.each(["BORRAR", " borrar "])(
+    "borra si escribió la palabra: %j",
+    async (texto) => {
+      const { autenticacion, borrar } = armar();
+      expect(await borrar(texto)).toBe(true);
+      expect(autenticacion.borrarCuenta).toHaveBeenCalledOnce();
+    },
+  );
+
+  it.each(["", "borra", "sí"])(
+    "no borra nada si no coincide: %j",
+    async (texto) => {
+      const { autenticacion, borrar } = armar();
+      expect(await borrar(texto)).toBe(false);
+      expect(autenticacion.borrarCuenta).not.toHaveBeenCalled();
+    },
+  );
+});
+
 describe("ingreso", () => {
   const armar = () => {
     const autenticacion = {
       enviarCodigo: vi.fn(async () => {}),
       verificarCodigo: vi.fn(async () => true),
       cerrarSesion: vi.fn(async () => {}),
+      borrarCuenta: vi.fn(async () => {}),
     };
     const deps = { autenticacion, emailsPermitidos: [ANA] };
     return {

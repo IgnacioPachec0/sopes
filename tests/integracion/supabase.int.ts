@@ -379,3 +379,24 @@ it("el registro público está cerrado", async () => {
   const alta = await anonimo.auth.signUp({ email, password: "una-clave-1" });
   expect(alta.error?.code).toBe("signup_disabled");
 });
+
+it("borrar la cuenta se lleva el usuario y cierra su sesión, sin tocar a otro", async () => {
+  const carla = await entrar();
+  const { data } = await carla.auth.getUser();
+  const id = data.user!.id;
+  await new CuentasSupabase(carla).crear({
+    id: crypto.randomUUID(),
+    nombre: "Caja",
+    tipo: "efectivo",
+    saldo: dinero(10, "ARS"),
+  });
+  const deAna = (await new CuentasSupabase(ana).listar()).length;
+
+  await new AutenticacionSupabase(carla, admin).borrarCuenta();
+
+  const usuario = await admin.auth.admin.getUserById(id);
+  expect(usuario.error?.status).toBe(404);
+  // Que no quede ninguna fila suya lo prueba supabase/tests/borrar_usuario.test.sql.
+  expect((await carla.auth.getSession()).data.session).toBeNull();
+  expect(await new CuentasSupabase(ana).listar()).toHaveLength(deAna);
+});
