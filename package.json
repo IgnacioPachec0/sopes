@@ -18,7 +18,8 @@
     "format:check": "prettier --check .",
     "env:check": "node --env-file-if-exists=.env.local scripts/verificar-entorno.ts",
     "predev": "npm run -s env:check",
-    "prestart": "npm run -s env:check"
+    "prestart": "npm run -s env:check",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@number-flow/react": "^0.6.2",
@@ -38,6 +39,8 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^24",
     "@types/react": "^19",
