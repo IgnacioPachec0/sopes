@@ -74,10 +74,15 @@ export function armarMovimiento(
 /** La carga rápida: el usuario dice cuánto, de qué cuenta y en qué. */
 export function registrarCarga(deps: {
   cuentas: LectorCuentas;
-  registrarMovimiento: (datos: DatosMovimiento) => Promise<Movimiento>;
+  registrarMovimiento: (
+    datos: DatosMovimiento,
+    id?: string,
+  ) => Promise<Movimiento>;
 }) {
-  return async (datos: DatosCarga): Promise<Movimiento> =>
+  /** `id`: el que armó el navegador, para que reintentar no duplique. */
+  return async (datos: DatosCarga, id?: string): Promise<Movimiento> =>
     deps.registrarMovimiento(
       armarMovimiento(await deps.cuentas.listar(), datos),
+      id,
     );
 }

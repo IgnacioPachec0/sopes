@@ -65,6 +65,8 @@ export interface EstadoCarga {
     id: string;
     tipo: TipoCarga;
     editado: boolean;
+    /** Sin señal: quedó en la cola del celular y se manda al volver. */
+    enCola?: boolean;
     /** Si se pidió guardarlo también como atajo: si se pudo, o por qué no. */
     atajo?: { ok: true } | { ok: false; error: string };
   };
@@ -103,9 +105,15 @@ export async function guardarMovimiento(
     return { error: "Elegí una fecha de hoy para atrás." };
   }
 
+  // Una carga nueva trae el id que armó el navegador: si se reintenta (la
+  // cola sin señal), se pisa a sí misma en vez de duplicarse.
+  const idNuevo = texto(datos.get("idNuevo")) || undefined;
+
   const container = await crearContainer();
   const guardar = (carga: DatosCarga) =>
-    id ? container.editarCarga(id, carga) : container.registrarCarga(carga);
+    id
+      ? container.editarCarga(id, carga)
+      : container.registrarCarga(carga, idNuevo);
   try {
     let movimiento;
     if (tipo === "transferencia") {

@@ -4,6 +4,7 @@ import Decimal from "decimal.js";
 import { ArrowDown, Delete } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
+import { useOffline } from "next/offline";
 import {
   type ReactNode,
   useActionState,
@@ -19,6 +20,7 @@ import {
   type TipoCarga,
 } from "@/app/(app)/movimientos/acciones";
 import { Atajos } from "@/components/movimientos/atajos";
+import { guardarNueva } from "@/components/movimientos/guardar-carga";
 import type { Edicion } from "@/components/movimientos/filas";
 import { iconoDeCategoria } from "@/components/movimientos/icono-categoria";
 import { mostrar, type Tecla, teclear } from "@/components/movimientos/teclado";
@@ -147,10 +149,17 @@ export function CargaRapida({
   const [usando, setUsando] = useState<string>();
   const [errorAtajo, setErrorAtajo] = useState<string>();
   const [, empezar] = useTransition();
+  // El id de una carga nueva lo arma el navegador: si hay que reintentarla
+  // (sin señal), el servidor la reconoce y no la duplica.
+  const [idNuevo] = useState(() => crypto.randomUUID());
+  const offline = useOffline();
+  const sinSenal = () => offline || !navigator.onLine;
 
   const [{ error }, accion, guardando] = useActionState(
     async (previo: EstadoCarga, form: FormData) => {
-      const resultado = await guardarMovimiento(previo, form);
+      const resultado = inicial
+        ? await guardarMovimiento(previo, form)
+        : await guardarNueva(form, sinSenal());
       if (resultado.guardado) {
         // Corregir uno viejo no cambia cuál es "tu" cuenta de siempre.
         if (!inicial) localStorage.setItem(MEMORIA, cuentaId);
@@ -256,8 +265,9 @@ export function CargaRapida({
     form.set("monto", p.monto);
     form.set("fecha", hoy());
     form.set("nota", p.nombre);
+    form.set("idNuevo", crypto.randomUUID());
     empezar(async () => {
-      const { guardado, error: fallo } = await guardarMovimiento({}, form);
+      const { guardado, error: fallo } = await guardarNueva(form, sinSenal());
       setUsando(undefined);
       if (guardado) alGuardar(guardado, p.nombre);
       else setErrorAtajo(fallo ?? "No pudimos cargarlo. Probá de nuevo.");
@@ -285,7 +295,11 @@ export function CargaRapida({
 
   return (
     <form action={accion} className="flex flex-col gap-5 px-4">
-      {inicial && <input type="hidden" name="id" value={inicial.id} />}
+      {inicial ? (
+        <input type="hidden" name="id" value={inicial.id} />
+      ) : (
+        <input type="hidden" name="idNuevo" value={idNuevo} />
+      )}
       <input type="hidden" name="monto" value={tecleado} />
       <input
         type="hidden"

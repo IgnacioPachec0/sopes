@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { BarraInferior } from "@/components/barra-inferior";
+import { EnviarPendientes } from "@/components/enviar-pendientes";
 import { SinSenal } from "@/components/sin-senal";
 
 export default function AppLayout({ children }: { children: ReactNode }) {
@@ -10,6 +11,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         {children}
       </main>
       <BarraInferior />
+      <EnviarPendientes />
     </>
   );
 }
