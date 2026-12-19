@@ -4,6 +4,7 @@ import { archivarCuenta } from "@/application/archivar-cuenta";
 import { calcularPatrimonio } from "@/application/calcular-patrimonio";
 import { crearCuenta } from "@/application/crear-cuenta";
 import { editarCarga } from "@/application/editar-carga";
+import { exportarMovimientos } from "@/application/exportar-movimientos";
 import { pedirCodigo, verificarCodigo } from "@/application/ingreso";
 import { listarCuentas } from "@/application/listar-cuentas";
 import { listarMovimientos } from "@/application/listar-movimientos";
@@ -148,6 +149,69 @@ describe("listarMovimientos", () => {
       cotizaciones: new CotizacionesEnMemoria(),
     });
     expect((await listar("2026-12")).mep).toBeUndefined();
+  });
+});
+
+describe("exportarMovimientos", () => {
+  it("arma el CSV con toda la historia, del más viejo al más nuevo", async () => {
+    const movimientos = new MovimientosEnMemoria();
+    await movimientos.guardar({
+      id: "g",
+      tipo: "gasto",
+      cuentaId: "caja",
+      categoriaId: "k",
+      dinero: dinero(1500, "ARS"),
+      fecha: "2026-12-18",
+      nota: "Café, con medialunas",
+      cotizacionMep: new Decimal(1500),
+    });
+    await movimientos.guardar({
+      id: "t",
+      tipo: "transferencia",
+      cuentaId: "caja",
+      cuentaDestinoId: "usd",
+      dinero: dinero(150000, "ARS"),
+      dineroDestino: dinero(100, "USD"),
+      fecha: "2020-01-02",
+      nota: "",
+    });
+    const exportar = exportarMovimientos({
+      movimientos,
+      cuentas: new CuentasEnMemoria([
+        {
+          id: "caja",
+          nombre: "Caja",
+          tipo: "efectivo",
+          saldo: dinero(0, "ARS"),
+        },
+        {
+          id: "usd",
+          nombre: "Dólares",
+          tipo: "banco",
+          saldo: dinero(0, "USD"),
+        },
+      ]),
+      categorias: new CategoriasEnMemoria([{ id: "k", nombre: "Comida" }]),
+    });
+
+    const { nombreArchivo, contenido } = await exportar("2026-12-19");
+
+    expect(nombreArchivo).toBe("sopes-movimientos-2026-12-19.csv");
+    expect(contenido.slice(1).split("\r\n")).toEqual([
+      "Fecha,Tipo,Cuenta,Categoría,Monto,Moneda,Cuenta destino,Monto destino,Moneda destino,Nota,MEP,Monto en USD",
+      "2020-01-02,Transferencia,Caja,,150000.00,ARS,Dólares,100.00,USD,,,",
+      '2026-12-18,Gasto,Caja,Comida,1500.00,ARS,,,,"Café, con medialunas",1500.00,1.00',
+    ]);
+  });
+
+  it("con nada cargado, trae solo el encabezado", async () => {
+    const exportar = exportarMovimientos({
+      movimientos: new MovimientosEnMemoria(),
+      cuentas: new CuentasEnMemoria(),
+      categorias: new CategoriasEnMemoria(),
+    });
+    const { contenido } = await exportar("2026-12-19");
+    expect(contenido.split("\r\n")).toHaveLength(1);
   });
 });
 
