@@ -3,6 +3,7 @@ import { conectarBroker } from "@/application/conectar-broker";
 import { calcularPatrimonio } from "@/application/calcular-patrimonio";
 import { crearCuenta } from "@/application/crear-cuenta";
 import { editarCarga } from "@/application/editar-carga";
+import { exportarMovimientos } from "@/application/exportar-movimientos";
 import { pedirCodigo, verificarCodigo } from "@/application/ingreso";
 import { prepararInversiones } from "@/application/preparar-inversiones";
 import { listarCuentas } from "@/application/listar-cuentas";
@@ -98,6 +99,11 @@ export async function crearContainer() {
       cuentas,
       categorias,
       cotizaciones,
+    }),
+    exportarMovimientos: exportarMovimientos({
+      movimientos,
+      cuentas,
+      categorias,
     }),
     editarCarga: editarCarga({ cuentas, movimientos, cotizaciones }),
     borrarMovimiento: (id: string) => movimientos.borrar(id),

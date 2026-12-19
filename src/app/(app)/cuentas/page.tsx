@@ -3,6 +3,7 @@ import { BarraMoneda } from "@/app/(app)/barra-moneda";
 import { Suspense } from "react";
 import { salir } from "@/app/login/acciones";
 import { EsqueletoCuentas } from "@/components/cuentas/esqueleto-cuentas";
+import { TusDatos } from "@/components/cuentas/tus-datos";
 import { Pantalla } from "@/components/pantalla";
 import { Button } from "@/components/ui/button";
 import { ListaCuentas } from "./lista-cuentas";
@@ -15,7 +16,8 @@ export default function CuentasPage() {
       <Suspense fallback={<EsqueletoCuentas />}>
         <ListaCuentas />
       </Suspense>
-      <form action={salir} className="mt-8">
+      <TusDatos />
+      <form action={salir} className="mt-4">
         <Button
           type="submit"
           variant="ghost"
